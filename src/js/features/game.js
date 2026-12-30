@@ -1,0 +1,3 @@
+import { getSetup } from '../storage.js';
+const root=document.querySelector('#config-summary'); const setup=getSetup();
+if(setup){const rows=[['Farbe',setup.side==='black'?'Schwarz':setup.side==='random'?'Zufällig':'Weiß'],['Maia-Spielstufe',setup.elo],['Eröffnung',setup.openingName],['Zugfolge',setup.openingMoves||'Normale Startposition'],['Bedenkzeit',setup.time==='unlimited'?'Ohne Zeitlimit':setup.time]];root.innerHTML=rows.map(([a,b])=>`<div class="preview-stat"><span>${a}</span><b>${String(b).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}</b></div>`).join('');}
