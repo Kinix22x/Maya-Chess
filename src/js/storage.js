@@ -24,11 +24,20 @@ export function writeJSON(key, value) {
   }
 }
 
-export const getSetup = () => readJSON(KEYS.setup, null);
+export const getSetup = () => {
+  const value = readJSON(KEYS.setup, null);
+  return value && typeof value === 'object' && !Array.isArray(value) ? value : null;
+};
 export const saveSetup = value => writeJSON(KEYS.setup, value);
-export const getCustomOpenings = () => readJSON(KEYS.openings, []);
+export const getCustomOpenings = () => {
+  const value = readJSON(KEYS.openings, []);
+  return Array.isArray(value) ? value : [];
+};
 export const saveCustomOpenings = value => writeJSON(KEYS.openings, value);
-export const getSavedGames = () => readJSON(KEYS.games, []);
+export const getSavedGames = () => {
+  const value = readJSON(KEYS.games, []);
+  return Array.isArray(value) ? value : [];
+};
 
 export function saveSavedGame(game) {
   const current = getSavedGames();
