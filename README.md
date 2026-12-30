@@ -11,6 +11,10 @@ An independent, mobile-friendly chess website built around a locally running Mai
 - Save and reload games locally in the same browser.
 - Maia inference runs in a Web Worker using ONNX Runtime Web/WASM. The model and runtime are downloaded once, integrity-checked, and cached by the browser.
 
+## Rating scale
+
+The UI rating is explicitly labelled **Chess.com Rapid**. Before inference, it is mapped to the Maia model's rating input using this provisional table: 600→1000, 800→1200, 1000→1300, 1200→1500, 1400→1600, 1600→1800, 1800→1900, 2000→2100, 2200→2200. This is an approximate cross-platform conversion based on a small linked-player comparison sample, not a validated universal rating formula. Run results store both the selected Chess.com Rapid rating and the Maia input so the distinction remains visible.
+
 ## Maia model
 
 The engine uses **Maia-3 5M** (five million parameters), not the separate 79M Android model. On a first game, the page downloads roughly 36 MB (model + WASM runtime). Later visits can reuse the browser cache. The engine is not a Stockfish search engine: it predicts human-like move choices from Maia's learned move policy and selects only from legal moves.
