@@ -9,7 +9,7 @@ An independent, mobile-friendly chess website built around a locally running Mai
 - Select a Maia rating from 600 to 2600 Elo in 100-point steps.
 - Start from built-in or custom SAN opening lines.
 - Save and reload games locally in the same browser.
-- Maia inference runs in a Web Worker using ONNX Runtime Web/WASM. The model and runtime are downloaded once, integrity-checked, and cached by the browser.
+- Maia inference runs in a Web Worker using ONNX Runtime Web/WASM. The model and runtime are downloaded once, integrity-checked, and cached by the browser. WASM threading is enabled only when the page is cross-origin isolated; thread count is capped conservatively (up to 2 on mobile and 4 on desktop).
 
 ## Rating scale
 
@@ -51,3 +51,8 @@ The GitHub Pages deployment workflow currently publishes `main`; this developmen
 ## Licenses and attributions
 
 See [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The Maia-3 model and adapted browser inference code are subject to AGPL-3.0. The Android reference code and ONNX Runtime Web carry separate MIT notices; chess.js is BSD-2-Clause. See `THIRD_PARTY_NOTICES.md` for the precise attribution.
+
+
+## Simulation performance
+
+Turbo+ avoids intermediate board rendering, WDL display conversion, and frequent full archive-list rebuilds. Completed games are still committed to IndexedDB individually so progress survives interruption. The inference worker chooses a conservative WASM thread count based on cross-origin isolation and device class; browsers without the required SharedArrayBuffer isolation remain on one thread. These changes are intended to reduce overhead, but no universal speed-up factor is claimed: actual games/minute must be measured on the target device. Maia's model, Elo conditioning, legal-move filtering, temperature, and Top-P sampling are unchanged.
