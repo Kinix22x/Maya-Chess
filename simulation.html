@@ -43,7 +43,7 @@
         <div class="simulation-config">
           <label><span class="field-label">MAIA-ELO FÜR BEIDE SEITEN</span><select id="simulation-elo" class="select-field"></select></label>
           <label><span class="field-label">PARTIEN JE ERÖFFNUNG</span><input id="games-per-opening" class="text-field" type="number" min="1" max="1000000" step="1" value="100"><small class="field-hint">Eigene Zahl von 1 bis 1.000.000 je Eröffnung.</small></label>
-          <label><span class="field-label">SIMULATIONSTEMPO</span><select id="simulation-speed" class="select-field"><option value="live">Live – Brett und Züge anzeigen</option><option value="turbo">Turbo – Anzeige reduzieren, schneller rechnen</option></select><small class="field-hint">Turbo ändert nicht Maia, Elo oder Sampling.</small></label>
+          <label><span class="field-label">SIMULATIONSTEMPO</span><select id="simulation-speed" class="select-field"><option value="live">Live – Brett und Züge anzeigen</option><option value="turbo">Turbo – Anzeige stark reduzieren</option><option value="max">Turbo+ – Brett erst nach Partie aktualisieren</option></select><small class="field-hint">Turbo ändert nicht Maia, Elo oder Sampling.</small></label>
         </div>
         <div class="simulation-actions">
           <button class="button primary" id="start-simulation" type="button">Simulation starten</button>
@@ -83,7 +83,33 @@
         <p class="field-hint">Die Quote wird nur aus regulär beendeten Partien berechnet. Sicherheitslimit-Partien werden separat ausgewiesen.</p>
       </section>
 
-      <section class="panel live-panel">
+            <section class="panel archive-panel">
+        <div class="section-heading"><div><div class="eyebrow">PARTIEN-ARCHIV</div><h2>Partien ansehen & Durchschnittspartie</h2></div><span class="state-chip">LOKAL GESPEICHERT</span></div>
+        <p class="field-hint">Wähle eine Eröffnung, öffne jede gespeicherte Partie einzeln oder lasse die häufigste gemeinsame Zugfolge aus allen Partien berechnen.</p>
+        <label class="archive-opening-label"><span class="field-label">ERÖFFNUNG</span><select id="archive-opening" class="select-field"></select></label>
+        <div class="archive-layout">
+          <div class="archive-list-column">
+            <div class="archive-subheading">ALLE PARTIEN</div>
+            <div id="archive-game-list" class="archive-game-list"><p class="empty-state">Nach der ersten gespeicherten Partie erscheinen hier alle Partien.</p></div>
+            <button class="button secondary archive-average-button" id="average-game" type="button" disabled>Durchschnittspartie berechnen</button>
+          </div>
+          <div class="archive-view-column">
+            <h3 id="archive-title">Noch keine gespeicherten Partien</h3>
+            <div class="live-board-frame archive-board-frame"><div id="archive-board" class="simulation-board" aria-label="Archiv-Schachbrett"></div></div>
+            <p id="archive-position" class="field-hint archive-position">—</p>
+            <div class="archive-controls">
+              <button class="button secondary" id="archive-start" type="button" disabled>⏮</button>
+              <button class="button secondary" id="archive-prev" type="button" disabled>←</button>
+              <button class="button secondary" id="archive-next" type="button" disabled>→</button>
+              <button class="button secondary" id="archive-end" type="button" disabled>⏭</button>
+            </div>
+            <div id="archive-caption" class="evaluation-caption">Die Durchschnittspartie wird aus den häufigsten Zugfortsetzungen aller gespeicherten Partien dieser Eröffnung gebildet.</div>
+            <div class="live-moves-panel archive-moves-panel"><div class="eyebrow">ZUGLISTE</div><div id="archive-moves" class="live-moves"></div></div>
+          </div>
+        </div>
+      </section>
+
+<section class="panel live-panel">
         <div class="section-heading"><div><div class="eyebrow">LIVE-PARTIE</div><h2 id="current-opening">Noch keine Partie</h2></div><span class="state-chip" id="current-game-number">—</span></div>
         <div class="live-layout">
           <div class="live-board-column">
