@@ -22,8 +22,10 @@ test('black-to-move encoding rotates ranks and swaps piece ownership channels', 
 test('history mode pads to eight frames and uses the latest eight', () => {
   const tokens = encodeHistory([START, BLACK_TO_MOVE], true);
   assert.equal(tokens.length, 64 * 97);
-  assert.equal(tokens[3], 1);
-  assert.equal(tokens[64 * 97 + 3], 1);
+  assert.equal(tokens[3], 1); // Oldest frame after left-padding.
+  assert.equal(tokens[5 * 12 + 3], 1); // Sixth frame repeats the first position.
+  assert.equal(tokens[6 * 12 + 3], 1); // Seventh frame is the first actual history position.
+  assert.equal(tokens[56 * 97 + 7 * 12 + 9], 1); // Latest frame is black-to-move; white rook is opponent.
 });
 
 test('Maia move vocabulary indexes match upstream reference values', () => {
