@@ -187,19 +187,6 @@ function formatDuration(milliseconds) {
   return seconds + ' Sek.';
 }
 
-function recommendParallelGames() {
-  // Active game states are cheap; the Maia model itself stays in one worker/session.
-  // Limit mobile concurrency by the browser's approximate CPU and RAM reports.
-  const cores = Math.max(1, Math.floor(Number(navigator.hardwareConcurrency) || 2));
-  const reportedMemory = Number(navigator.deviceMemory);
-  const memoryGB = Number.isFinite(reportedMemory) && reportedMemory > 0
-    ? reportedMemory
-    : (cores >= 8 ? 8 : 4);
-  const cpuLimit = cores >= 8 ? 4 : cores >= 6 ? 3 : cores >= 4 ? 2 : 1;
-  const memoryLimit = memoryGB >= 8 ? 4 : memoryGB >= 6 ? 3 : memoryGB >= 4 ? 2 : 1;
-  return Math.max(1, Math.min(4, cpuLimit, memoryLimit));
-}
-
 function setStatus(title, detail, tone = 'neutral') {
   $('#simulation-status').textContent = title;
   $('#simulation-detail').textContent = detail;
