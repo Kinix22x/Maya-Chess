@@ -60,6 +60,10 @@ test('Maia encoder returns the expected 64 x 97 float tensor', () => {
   assert.equal(tokens[96], 0); // Reserved channel stays zero.
 });
 
+test('history-disabled fast path is byte-identical to eight repeated history frames', () => {
+  assert.deepEqual(encodeHistory([START], false), encodeHistory([START], true));
+});
+
 test('black-to-move encoding rotates ranks and swaps piece ownership channels', () => {
   const tokens = encodeHistory([BLACK_TO_MOVE]);
   assert.equal(tokens[3], 1); // Black rook on a8 becomes own rook at oriented a1.
@@ -158,13 +162,36 @@ test('Maia WDL conversion rejects invalid values and turns', async () => {
 });
 
 
-test('Android Maia pool uses two sessions only on higher-memory multi-core devices', () => {
+test('Android Maia pool scales to four sessions on high-memory high-core devices', () => {
+  const android = 'Mozilla/5.0 (Linux; Android 17) Gecko/162.0 Firefox/162.0';
   assert.deepEqual(
     chooseEnginePoolConfig({
       parallelGames: 8,
       hardwareConcurrency: 8,
       deviceMemory: 8,
-      userAgent: 'Mozilla/5.0 (Linux; Android 17) Gecko/162.0 Firefox/162.0',
+      userAgent: android,
+      crossOriginIsolated: false,
+      sharedArrayBufferAvailable: false
+    }),
+    { workerCount: 4, threadsPerWorker: 1, isolated: false }
+  );
+  assert.deepEqual(
+    chooseEnginePoolConfig({
+      parallelGames: 8,
+      hardwareConcurrency: 8,
+      deviceMemory: 0,
+      userAgent: android,
+      crossOriginIsolated: false,
+      sharedArrayBufferAvailable: false
+    }),
+    { workerCount: 3, threadsPerWorker: 1, isolated: false }
+  );
+  assert.deepEqual(
+    chooseEnginePoolConfig({
+      parallelGames: 8,
+      hardwareConcurrency: 6,
+      deviceMemory: 4,
+      userAgent: android,
       crossOriginIsolated: false,
       sharedArrayBufferAvailable: false
     }),
@@ -175,7 +202,7 @@ test('Android Maia pool uses two sessions only on higher-memory multi-core devic
       parallelGames: 8,
       hardwareConcurrency: 4,
       deviceMemory: 4,
-      userAgent: 'Mozilla/5.0 (Linux; Android 17) Gecko/162.0 Firefox/162.0',
+      userAgent: android,
       crossOriginIsolated: true,
       sharedArrayBufferAvailable: true
     }),
