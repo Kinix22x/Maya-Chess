@@ -15,7 +15,13 @@ export class MaiaClient {
     if (this.ready) return Promise.resolve();
     if (this.readyPromise) return this.readyPromise;
 
-    this.worker = new Worker(new URL('./maia-worker.js', import.meta.url), { type: 'module' });
+    try {
+      this.worker = new Worker(new URL('./maia-worker.js', import.meta.url), { type: 'module' });
+    } catch (error) {
+      this.readyPromise = Promise.reject(error);
+      this.readyPromise.catch(() => {});
+      return this.readyPromise;
+    }
     this.readyPromise = new Promise((resolve, reject) => {
       this.resolveReady = resolve;
       this.rejectReady = reject;
