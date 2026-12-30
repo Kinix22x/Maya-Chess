@@ -96,18 +96,18 @@ try {
 
   console.log('Checking built-in and custom opening workflows…');
   await page.goto(`${baseUrl}/openings.html`, { waitUntil: 'domcontentloaded' });
-  assert.equal(await page.locator('.opening-entry').count(), 9, 'Nine built-in openings should be listed');
+  assert.equal(await page.locator('.opening-entry').count(), 31, 'Thirty opening lines plus the standard start position should be listed');
 
   await page.locator('#opening-name').fill('Browser test opening');
   await page.locator('#opening-pgn').fill('1. d4 d5 2. Bf4 Nf6 3. e3');
   await page.locator('#add-opening-form button[type="submit"]').click();
-  assert.equal(await page.locator('.opening-entry').count(), 10, 'A valid custom opening should be added');
+  assert.equal(await page.locator('.opening-entry').count(), 32, 'A valid custom opening should be added');
 
   await page.locator('#opening-name').fill('Invalid opening');
   await page.locator('#opening-pgn').fill('1. e4 e5 2. Kxh1');
   await page.locator('#add-opening-form button[type="submit"]').click();
   assert.match(await page.locator('#form-message').innerText(), /nicht gültig/i);
-  assert.equal(await page.locator('.opening-entry').count(), 10, 'An illegal opening must not be stored');
+  assert.equal(await page.locator('.opening-entry').count(), 32, 'An illegal opening must not be stored');
 
   const customOpening = await page.evaluate(() => {
     const items = JSON.parse(localStorage.getItem('maiaChess.openings.v1') || '[]');
@@ -118,7 +118,7 @@ try {
   console.log('Starting a new game from the saved custom opening as Black…');
   await page.goto(`${baseUrl}/setup.html`, { waitUntil: 'domcontentloaded' });
   const openingValues = await page.locator('#opening-select option').evaluateAll(options => options.map(option => option.value));
-  assert.equal(openingValues.length, 10, 'Setup should show nine built-ins plus the custom opening');
+  assert.equal(openingValues.length, 32, 'Setup should show thirty opening lines, standard start, plus the custom opening');
   assert.equal(new Set(openingValues).size, openingValues.length, 'Opening option values should be unique');
   await page.locator('input[name="side"][value="black"]').check();
   await page.locator('#opening-select').selectOption(customOpening.id);
@@ -146,7 +146,7 @@ try {
 
   console.log('Running a one-game real Maia opening-simulation smoke test…');
   await page.goto(`${baseUrl}/simulation.html`, { waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(() => document.querySelectorAll('#opening-picker input').length >= 9);
+  await page.waitForFunction(() => document.querySelectorAll('#opening-picker input').length === 32);
   await page.waitForFunction(() => document.querySelector('#simulation-status')?.textContent.trim() === 'Bereit');
   await page.locator('#opening-picker input').evaluateAll(inputs => {
     inputs.forEach(input => { input.checked = input.value === 'italian'; });
@@ -163,6 +163,8 @@ try {
   assert.equal(await page.locator('#target-count').innerText(), '1', 'Simulation target should be one game');
   assert.equal(await page.locator('#opening-results tr').count(), 1, 'The pilot opening should appear in live results');
   assert.equal(await page.locator('#export-pgn').isDisabled(), false, 'Completed pilot PGN export should be enabled');
+  assert.notEqual(await page.locator('#eval-white-score').innerText(), '—', 'The Maia WDL evaluation bar should receive a model evaluation');
+  assert.ok(await page.locator('#eval-white').evaluate(el => Number.parseFloat(el.style.height) >= 0), 'The White evaluation segment should render');
   assert.deepEqual(pageErrors, [], `Simulation browser runtime errors: ${pageErrors.join('; ')}`);
   console.log('PASS: mobile Chromium verified real Maia play, cached loading, custom openings, save/load, undo, and a complete Maia-vs-Maia opening-simulation game.');
 } finally {
