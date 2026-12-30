@@ -499,7 +499,11 @@ async function playGame(opening, gameNumber, elo, seed, speedMode = 'live') {
   }
 
   const outcome = resultForGame(chess, capped);
-  renderCurrentGame(chess, opening.name, gameNumber, 'Partie beendet · ' + outcome.result, latestEvaluation);
+  // Turbo+ is optimized for throughput: do not touch the live board for every
+  // completed game. Live/Turbo still show the final position.
+  if (speedMode !== 'max') {
+    renderCurrentGame(chess, opening.name, gameNumber, 'Partie beendet · ' + outcome.result, latestEvaluation);
+  }
   chess.header(
     'Event', 'Maya Chess Opening Pilot',
     'Site', 'Maya Chess',
@@ -587,7 +591,10 @@ async function executeRun() {
         currentRun.currentOpeningId = opening.id;
         const gameNumber = opening.completed + 1;
         const seed = seedFromText(currentRun.seed + '|' + opening.id + '|' + gameNumber);
-        setStatus('Simulation läuft', opening.name + ' · Partie ' + gameNumber + ' von ' + opening.total, 'working');
+        const fastMode = currentRun.speedMode === 'max' || currentRun.speedMode === 'turbo';
+        if (!fastMode || gameNumber === 1 || gameNumber % 10 === 0 || gameNumber === opening.total) {
+          setStatus('Simulation läuft', opening.name + ' · Partie ' + gameNumber + ' von ' + opening.total, 'working');
+        }
 
         const gameResult = await playGame(opening, gameNumber, currentRun.elo, seed, currentRun.speedMode || 'live');
         const nextRun = cloneRun(currentRun);
@@ -621,12 +628,12 @@ async function executeRun() {
         await commitCompletedGame(nextRun, game);
         currentGames.push(game);
         currentRun = nextRun;
-        renderRun();
-        // Rebuilding the full archive list after every game becomes quadratic for
-        // large runs. Refresh periodically and at opening boundaries instead.
-        if (gameNumber === 1 || gameNumber % 10 === 0 || nextOpening.completed === nextOpening.total) {
-          renderArchiveViewer();
-        }
+        // Keep durable per-game IndexedDB commits, but batch expensive dashboard
+        // DOM work in Turbo/Turbo+ so large Android runs spend more time in Maia.
+        const refreshUi = !fastMode || gameNumber === 1 || gameNumber % 10 === 0 ||
+          nextOpening.completed === nextOpening.total;
+        if (refreshUi) renderRun();
+        if (refreshUi) renderArchiveViewer();
         // playGame already rendered the final board and Maia WDL evaluation.
         if (pauseRequested) break;
       }
