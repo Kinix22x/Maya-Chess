@@ -199,6 +199,10 @@ try {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'hardwareConcurrency', { configurable: true, value: 8 });
     Object.defineProperty(navigator, 'deviceMemory', { configurable: true, value: 8 });
+    Object.defineProperty(navigator, 'userAgent', {
+      configurable: true,
+      value: 'Mozilla/5.0 (Linux; Android 17) Gecko/162.0 Firefox/162.0'
+    });
   });
   await page.goto(baseUrl + '/simulation.html', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => document.querySelectorAll('#opening-picker input').length === 32);
