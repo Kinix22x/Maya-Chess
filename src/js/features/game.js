@@ -92,8 +92,10 @@ function renderBoard() {
   const targets = new Set(selectedMoves.map(move => move.to));
   board.replaceChildren();
 
-  arranged.forEach((row, rowIndex) => row.forEach(cell => {
-    const square = cell?.square || '';
+  arranged.forEach((row, rowIndex) => row.forEach((cell, columnIndex) => {
+    const rank = playerColor === 'b' ? rowIndex + 1 : 8 - rowIndex;
+    const file = playerColor === 'b' ? 7 - columnIndex : columnIndex;
+    const square = cell?.square || `${'abcdefgh'[file]}${rank}`;
     const button = document.createElement('button');
     button.type = 'button';
     button.className = `chess-square ${squareColor(square)}`;
