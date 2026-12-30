@@ -4,7 +4,13 @@ const $ = s => document.querySelector(s);
 const slider = $('#elo-slider'), eloText = $('#elo-value'), select = $('#opening-select');
 const custom = getCustomOpenings();
 const allOpenings = [...BUILTIN_OPENINGS, ...custom];
-for (const opening of allOpenings) { const opt=document.createElement('option'); opt.value=opening.id; opt.textContent=opening.name; select.append(opt); }
+select.replaceChildren();
+for (const opening of allOpenings) {
+  const opt = document.createElement('option');
+  opt.value = opening.id;
+  opt.textContent = opening.name;
+  select.append(opt);
+}
 const old = getSetup();
 if (old) {
   slider.value = old.elo ?? 1200;
