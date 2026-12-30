@@ -53,7 +53,8 @@ try {
   await page.locator('#save-game').click();
   const savedCount = await page.evaluate(() => JSON.parse(localStorage.getItem('maiaChess.games.v1') || '[]').length);
   assert.equal(savedCount, 1, 'The game should be saved in local storage');
-  await page.locator('#saved-game-select').selectOption({ index: 1 });
+  const savedId = await page.locator('#saved-game-select').inputValue();
+  assert.ok(savedId, 'The saved game should appear in the selector');
   await page.locator('#load-game').click();
   await page.waitForFunction(
     () => document.querySelector('#move-count')?.textContent.trim() === '2 HALBZÜGE',
