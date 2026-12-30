@@ -1,17 +1,27 @@
+import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { MAIA_CONFIG } from '../src/js/engine/maia-config.js';
 import { encodeHistory } from '../src/js/engine/maia-core.js';
+
+const GOLDEN_HISTORY = [
+  'r3rk2/1p1n1ppQ/p3p3/4q1N1/7P/8/PP3PP1/3R2K1 b - h3 0 22',
+  'r3rk2/1p3ppQ/p3pn2/4q1N1/7P/8/PP3PP1/3R2K1 w - - 1 23',
+  'r3rk1Q/1p3pp1/p3pn2/4q1N1/7P/8/PP3PP1/3R2K1 b - - 2 23',
+  'r3rknQ/1p3pp1/p3p3/4q1N1/7P/8/PP3PP1/3R2K1 w - - 3 24',
+  'r3rknQ/1p1R1pp1/p3p3/4q1N1/7P/8/PP3PP1/6K1 b - - 4 24',
+  'r4knQ/1p1Rrpp1/p3p3/4q1N1/7P/8/PP3PP1/6K1 w - - 5 25',
+  'r4knQ/1p1RrppN/p3p3/4q3/7P/8/PP3PP1/6K1 b - - 6 25',
+  'r3k1nQ/1p1RrppN/p3p3/4q3/7P/8/PP3PP1/6K1 w - - 7 26'
+];
 
 async function downloadVerified(asset, label) {
   console.log(`Downloading ${label} (${(asset.bytes / 1e6).toFixed(1)} MB)…`);
   const response = await fetch(asset.url, { signal: AbortSignal.timeout(180000) });
   if (!response.ok) throw new Error(`${label}: HTTP ${response.status}`);
   const bytes = new Uint8Array(await response.arrayBuffer());
-  if (bytes.byteLength !== asset.bytes) {
-    throw new Error(`${label}: expected ${asset.bytes} bytes, got ${bytes.byteLength}`);
-  }
+  assert.equal(bytes.byteLength, asset.bytes, `${label}: wrong file size`);
   const hash = createHash('sha256').update(bytes).digest('hex');
-  if (hash !== asset.sha256) throw new Error(`${label}: SHA-256 mismatch (${hash})`);
+  assert.equal(hash, asset.sha256, `${label}: SHA-256 mismatch`);
   console.log(`${label}: verified SHA-256`);
   return bytes;
 }
@@ -23,9 +33,8 @@ const [model, wasm] = await Promise.all([
 
 console.log('Loading ONNX Runtime Web 1.31.1…');
 const ort = await import('../src/js/engine/vendor/ort.wasm.min.mjs');
-if (ort.env.versions.web !== MAIA_CONFIG.runtime.version) {
-  throw new Error(`Unexpected ONNX Runtime version: ${ort.env.versions.web}`);
-}
+assert.equal(ort.env.versions.web, MAIA_CONFIG.runtime.version, 'Unexpected ONNX Runtime version');
+
 ort.env.wasm.numThreads = 1;
 ort.env.wasm.proxy = false;
 const loader = new URL('../src/js/engine/ort-5m-256m.mjs', import.meta.url);
@@ -40,29 +49,68 @@ const session = await ort.InferenceSession.create(model, {
   enableMemPattern: false
 });
 
-let outputs;
-const feeds = {
-  tokens: new ort.Tensor('float32', encodeHistory([
-    'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
-  ]), [1, 64, 97]),
-  self_elo: new ort.Tensor('int64', new BigInt64Array([1200n]), [1]),
-  opponent_elo: new ort.Tensor('int64', new BigInt64Array([1200n]), [1])
-};
+async function infer(fens, useHistory, elo) {
+  const feeds = {
+    tokens: new ort.Tensor('float32', encodeHistory(fens, useHistory), [1, 64, 97]),
+    self_elo: new ort.Tensor('int64', new BigInt64Array([BigInt(elo)]), [1]),
+    opponent_elo: new ort.Tensor('int64', new BigInt64Array([BigInt(elo)]), [1])
+  };
+  let outputs;
+  try {
+    outputs = await session.run(feeds, ['move_logits', 'value_logits']);
+    return {
+      policy: new Float32Array(await outputs.move_logits.getData()),
+      values: new Float32Array(await outputs.value_logits.getData())
+    };
+  } finally {
+    for (const tensor of Object.values(outputs || {})) tensor.dispose?.();
+    for (const tensor of Object.values(feeds)) tensor.dispose?.();
+  }
+}
 
 try {
-  console.log('Running a real Maia-3 5M forward pass…');
+  console.log('Checking Maia-3 5M against upstream output fixtures…');
   const started = performance.now();
-  outputs = await session.run(feeds, ['move_logits', 'value_logits']);
-  const policy = new Float32Array(await outputs.move_logits.getData());
-  const values = new Float32Array(await outputs.value_logits.getData());
-  if (policy.length !== 4352 || values.length !== 3 ||
-      !policy.every(Number.isFinite) || !values.every(Number.isFinite)) {
-    throw new Error('Model returned invalid outputs.');
-  }
-  console.log(`PASS: real Maia inference completed in ${(performance.now() - started).toFixed(0)} ms.`);
-  console.log(`Output shapes: move_logits=${policy.length}, value_logits=${values.length}.`);
+  const golden = await infer(GOLDEN_HISTORY, true, 1600);
+  assert.equal(golden.policy.length, 4352, 'Unexpected move policy size');
+  assert.equal(golden.values.length, 3, 'Unexpected value policy size');
+  assert.ok([...golden.policy, ...golden.values].every(Number.isFinite), 'Model returned non-finite values');
+
+  const expectedValues = [
+    0.3539155125617981,
+    -1.5121861696243286,
+    0.4814790189266205
+  ];
+  expectedValues.forEach((expected, index) => {
+    assert.ok(
+      Math.abs(golden.values[index] - expected) <= 0.0005,
+      `value_logits[${index}] mismatch: expected ${expected}, got ${golden.values[index]}`
+    );
+  });
+
+  const expectedPolicy = [
+    [0, 7.08199405670166],
+    [2176, 9.184613227844238],
+    [4216, 22.34074592590332],
+    [4351, 9.428118705749512]
+  ];
+  expectedPolicy.forEach(([index, expected]) => {
+    assert.ok(
+      Math.abs(golden.policy[index] - expected) <= 0.002,
+      `move_logits[${index}] mismatch: expected ${expected}, got ${golden.policy[index]}`
+    );
+  });
+
+  console.log(`PASS: reference fixture matches (max tolerances 0.0005 value / 0.002 policy) in ${(performance.now() - started).toFixed(0)} ms.`);
+
+  console.log('Checking the startup position used by the browser worker…');
+  const start = await infer([
+    'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
+  ], false, 1200);
+  assert.equal(start.policy.length, 4352);
+  assert.equal(start.values.length, 3);
+  assert.ok([...start.policy, ...start.values].every(Number.isFinite));
+  console.log('PASS: startup-position inference returned 4,352 finite move logits and 3 finite value logits.');
 } finally {
-  for (const tensor of Object.values(outputs || {})) tensor.dispose?.();
-  for (const tensor of Object.values(feeds)) tensor.dispose?.();
   await session.release?.();
 }
