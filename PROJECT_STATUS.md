@@ -13,6 +13,7 @@
 - [x] Startup smoke test runs a real ONNX forward pass before the engine reports ready
 - [x] CI downloads the pinned Maia model and WASM, verifies SHA-256, then compares real ONNX outputs against upstream 5M golden logits
 - [x] Mobile Chromium end-to-end test: first-load engine init, human move, real Maia reply, save/load, undo, and verified CacheStorage reuse on reload
+- [x] Browser-tested all nine built-in opening entries, custom PGN saving, invalid PGN rejection, and starting a game from a stored custom opening as Black
 - [x] Pinned model/runtime assets with SHA-256 verification and browser cache
 - [x] Local save/load/delete of games in the browser
 - [x] Attribution and third-party license notices
@@ -24,7 +25,7 @@
 - [x] Verify the actual model makes a real Maia move in desktop Chromium (Android device/browser test remains open)
 - [x] Verify first download and CacheStorage reuse in mobile-sized Chromium
 - [ ] Measure memory use and stability on a physical Android device
-- [ ] Test every bundled opening and custom opening end-to-end
+- [x] Test custom opening creation, invalid-line rejection, and launch from stored custom PGN in mobile-sized Chromium
 - [x] Verify save/load and undo in mobile-sized Chromium viewport (physical Android browser test remains open)
 - [x] Promotion choice UI (queen, rook, bishop, knight)
 - [ ] Add an optional move clock (not implemented yet)
