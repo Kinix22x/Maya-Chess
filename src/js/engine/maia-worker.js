@@ -86,7 +86,7 @@ async function verifiedBytes(asset, label) {
   return bytes;
 }
 
-async function initialize() {
+async function initialize({ threadsPerWorker = 1 } = {}) {
   progress('download', 'Maia-3 5M wird vorbereitet …');
   const [modelBytes, wasmBytes] = await Promise.all([
     verifiedBytes(MAIA_CONFIG.model, 'Maia-Modell'),
@@ -104,9 +104,8 @@ async function initialize() {
   // browser-reported core count to avoid creating more workers than CPUs.
   const isolated = self.crossOriginIsolated === true && typeof SharedArrayBuffer !== 'undefined';
   const cores = Math.max(1, Number(navigator.hardwareConcurrency) || 2);
-  const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
-  const threadLimit = mobile ? 4 : 4;
-  const wasmThreads = isolated ? Math.max(1, Math.min(threadLimit, cores)) : 1;
+  const threadLimit = Math.max(1, Math.min(4, cores, Number(threadsPerWorker) || 1));
+  const wasmThreads = isolated ? threadLimit : 1;
   ort.env.wasm.numThreads = wasmThreads;
   ort.env.wasm.proxy = false;
   const boundedLoader = new URL('./ort-5m-256m.mjs', import.meta.url);
@@ -206,7 +205,7 @@ function enqueuePrediction(id, args) {
 self.onmessage = ({ data }) => {
   if (data?.type === 'init') {
     if (!initialization) {
-      initialization = initialize().catch(error => {
+      initialization = initialize({ threadsPerWorker: data.threadsPerWorker }).catch(error => {
         self.postMessage({ type: 'error', message: error.message || String(error) });
         throw error;
       });

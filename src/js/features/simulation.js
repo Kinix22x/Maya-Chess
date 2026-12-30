@@ -2,7 +2,7 @@ import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/ches
 import { BUILTIN_OPENINGS } from '../opening-data.js';
 import { getCustomOpenings } from '../storage.js';
 import { MAIA_CONFIG, toMaiaElo } from '../engine/maia-config.js';
-import { MaiaClient } from '../engine/maia-client.js';
+import { MaiaClient, chooseEnginePoolConfig } from '../engine/maia-client.js';
 import { chooseMaiaMove, maiaWdlForWhite } from '../engine/maia-core.js';
 import { nextWhiteOpeningMove, advanceOpeningLine } from './opening-line.js';
 
@@ -18,6 +18,7 @@ const PIECES = {
 
 let db;
 let engine;
+let enginePoolKey = null;
 let currentRun = null;
 let running = false;
 let pauseRequested = false;
@@ -151,6 +152,10 @@ function makeRun(openings, chessComRapidElo, gamesPerOpening, speedMode, paralle
     useHistory: false,
     totalDurationMs: 0,
     averageGameDurationMs: null,
+    inferenceCount: 0,
+    totalInferenceMs: 0,
+    totalModelInferenceMs: 0,
+    totalInferenceQueueWaitMs: 0,
     openings: openings.map(opening => ({
       id: opening.id,
       name: opening.name,
@@ -175,6 +180,11 @@ function settledCount(stats) {
 function scorePercent(stats) {
   const settled = settledCount(stats);
   return settled ? ((stats.whiteWins + stats.draws * 0.5) / settled) * 100 : null;
+}
+
+function formatMilliseconds(milliseconds) {
+  const value = Math.max(0, Number(milliseconds) || 0);
+  return value >= 1000 ? (value / 1000).toFixed(2) + ' s' : Math.round(value) + ' ms';
 }
 
 function formatDuration(milliseconds) {
@@ -291,6 +301,11 @@ function renderRun() {
   const eta = currentRun.averageGameDurationMs && remaining > 0
     ? 'Geschätzte Restzeit: ' + formatDuration(currentRun.averageGameDurationMs * remaining / Math.max(1, currentRun.parallelGames || 1))
     : completed === target && target > 0 ? 'Alle geplanten Partien beendet' : 'Restzeit wird nach der ersten Partie geschätzt';
+  const inferenceSummary = currentRun.inferenceCount
+    ? 'Ø Zugberechnung ' + formatMilliseconds(currentRun.totalInferenceMs / currentRun.inferenceCount) +
+      ' · Modell ' + formatMilliseconds(currentRun.totalModelInferenceMs / currentRun.inferenceCount) +
+      ' · Wartezeit/Transfer ' + formatMilliseconds(currentRun.totalInferenceQueueWaitMs / currentRun.inferenceCount)
+    : '';
 
   $('#completed-count').textContent = completed.toLocaleString('de-DE');
   $('#target-count').textContent = target.toLocaleString('de-DE');
@@ -298,9 +313,11 @@ function renderRun() {
   $('#record-count').textContent = allStats.whiteWins + ' / ' + allStats.draws + ' / ' + allStats.blackWins;
   $('#progress-fill').style.width = pct + '%';
   $('#progress-label').textContent = pct.toFixed(1) + ' % abgeschlossen · Chess.com Rapid ' + (currentRun.chessComRapidElo ?? 'unbekannt');
-  $('#eta-label').textContent = eta;
+  $('#eta-label').textContent = inferenceSummary ? eta + ' · ' + inferenceSummary : eta;
   $('#run-meta').textContent = currentRun.openings.length + ' Eröffnungen · ' + currentRun.gamesPerOpening +
-    ' Partien je Eröffnung · ' + (currentRun.parallelGames || 1) + ' parallele Partien · Chess.com Rapid ' +
+    ' Partien je Eröffnung · ' + (currentRun.parallelGames || 1) + ' parallele Partien · ' +
+    (currentRun.engineWorkerCount ? currentRun.engineWorkerCount + ' Maia-Worker · ' : 'Engine adaptiv · ') +
+    (currentRun.threadsPerWorker || 1) + ' WASM-Thread(s) je Worker · Chess.com Rapid ' +
     (currentRun.chessComRapidElo ?? 'unbekannt') + ' · Maia-Eingabe ' + currentRun.elo;
   if (allStats.capped) {
     $('#capped-note').hidden = false;
@@ -431,6 +448,10 @@ async function playGame(opening, gameNumber, elo, seed, speedMode = 'live') {
   let scriptIndex = 0;
   let capped = false;
   let latestEvaluation = null;
+  let inferenceCount = 0;
+  let inferenceDurationMs = 0;
+  let modelInferenceDurationMs = 0;
+  let inferenceQueueWaitMs = 0;
   const random = mulberry32(seed);
   if (speedMode !== 'max') renderCurrentGame(chess, opening.name, gameNumber, 'Startposition wird vorbereitet');
   if (speedMode === 'live') await new Promise(resolve => setTimeout(resolve, 30));
@@ -463,11 +484,17 @@ async function playGame(opening, gameNumber, elo, seed, speedMode = 'live') {
     if (!forcedWhiteMove) {
       const side = chess.turn() === 'w' ? 'Weiß' : 'Schwarz';
       if (speedMode === 'live') renderCurrentGame(chess, opening.name, gameNumber, 'Maia berechnet ' + side + ' …');
+      const predictionStartedAt = performance.now();
       const prediction = await engine.predict({
         fenHistory: makeFenHistory(chess),
         elo,
         useHistory: false
       });
+      inferenceCount += 1;
+      inferenceDurationMs += Number.isFinite(prediction.roundTripMs)
+        ? prediction.roundTripMs : performance.now() - predictionStartedAt;
+      modelInferenceDurationMs += Number(prediction.elapsedMs) || 0;
+      inferenceQueueWaitMs += Number(prediction.queueWaitMs) || 0;
       // Turbo+ is a throughput mode: skip UI-only WDL conversion on every ply.
       // The model's move policy and sampling remain exactly unchanged.
       const nextPly = chess.history().length + 1;
@@ -527,6 +554,10 @@ async function playGame(opening, gameNumber, elo, seed, speedMode = 'live') {
     termination: outcome.termination,
     plies: chess.history().length,
     seed,
+    inferenceCount,
+    inferenceDurationMs,
+    modelInferenceDurationMs,
+    inferenceQueueWaitMs,
     finishedAt: new Date().toISOString(),
     durationMs: performance.now() - startedAt
   };
@@ -552,6 +583,10 @@ function persistCompletedGame(opening, gameNumber, gameResult) {
     nextRun.currentOpeningId = opening.id;
     nextRun.totalDurationMs = (nextRun.totalDurationMs || 0) + gameResult.durationMs;
     nextRun.averageGameDurationMs = nextRun.totalDurationMs / totalCompleted(nextRun);
+    nextRun.inferenceCount = (nextRun.inferenceCount || 0) + (gameResult.inferenceCount || 0);
+    nextRun.totalInferenceMs = (nextRun.totalInferenceMs || 0) + (gameResult.inferenceDurationMs || 0);
+    nextRun.totalModelInferenceMs = (nextRun.totalModelInferenceMs || 0) + (gameResult.modelInferenceDurationMs || 0);
+    nextRun.totalInferenceQueueWaitMs = (nextRun.totalInferenceQueueWaitMs || 0) + (gameResult.inferenceQueueWaitMs || 0);
     nextRun.updatedAt = new Date().toISOString();
 
     const game = {
@@ -584,20 +619,32 @@ function persistCompletedGame(opening, gameNumber, gameResult) {
   return task;
 }
 
-async function obtainEngine() {
-  if (engine?.ready) return engine;
+async function obtainEngine(poolConfig) {
+  const poolKey = poolConfig.workerCount + ':' + poolConfig.threadsPerWorker;
+  if (engine && enginePoolKey !== poolKey) {
+    engine.release();
+    engine = null;
+    enginePoolKey = null;
+  }
   if (!engine) {
     engine = new MaiaClient({
+      workerCount: poolConfig.workerCount,
+      threadsPerWorker: poolConfig.threadsPerWorker,
       onProgress: info => {
+        if (info.workerIndex > 0 && info.stage === 'download') return;
+        const workerLabel = info.workerCount > 1
+          ? ' · Maia-Sitzung ' + (info.workerIndex + 1) + '/' + info.workerCount
+          : '';
         if (info.total) {
           const loaded = (info.loaded / 1e6).toFixed(1);
           const total = (info.total / 1e6).toFixed(1);
-          setStatus('Maia wird geladen', loaded + ' von ' + total + ' MB · ' + (info.label || 'Engine-Dateien'), 'working');
+          setStatus('Maia wird geladen', loaded + ' von ' + total + ' MB · ' + (info.label || 'Engine-Dateien') + workerLabel, 'working');
         } else {
-          setStatus('Maia wird vorbereitet', info.message || 'Engine wird initialisiert', 'working');
+          setStatus('Maia wird vorbereitet', (info.message || 'Engine wird initialisiert') + workerLabel, 'working');
         }
       }
     });
+    enginePoolKey = poolKey;
   }
   await engine.prepare();
   return engine;
@@ -627,20 +674,24 @@ async function executeRun() {
   currentRun.status = 'running';
   currentRun.updatedAt = new Date().toISOString();
   currentRun.startedAt ||= currentRun.updatedAt;
-  currentRun.parallelGames = [1, 4, 8, 16].includes(Number(currentRun.parallelGames)) ? Number(currentRun.parallelGames) : 4;
+  currentRun.parallelGames = [1, 4, 8, 16].includes(Number(currentRun.parallelGames)) ? Number(currentRun.parallelGames) : 8;
+  const parallelGames = currentRun.parallelGames;
+  const enginePoolConfig = chooseEnginePoolConfig({ parallelGames });
+  currentRun.engineWorkerCount = enginePoolConfig.workerCount;
+  currentRun.threadsPerWorker = enginePoolConfig.threadsPerWorker;
   completionQueue = Promise.resolve();
   await saveRun(currentRun);
   renderRunButtons();
   await acquireWakeLock();
 
   try {
-    const parallelGames = currentRun.parallelGames;
     setStatus(
       'Maia wird vorbereitet',
-      parallelGames + ' Spielverläufe werden vorbereitet · eine Maia-Modellkopie und ein kontrollierter Inferenz-Worker',
+      parallelGames + ' Spielverläufe · ' + enginePoolConfig.workerCount + ' Maia-Sitzung(en) · ' +
+        enginePoolConfig.threadsPerWorker + ' WASM-Thread(s) je Sitzung',
       'working'
     );
-    await obtainEngine();
+    await obtainEngine(enginePoolConfig);
     if (parallelGames > 1) {
       $('#current-opening').textContent = 'Parallele Simulation';
       $('#current-game-number').textContent = parallelGames + ' gleichzeitig';
@@ -753,7 +804,7 @@ async function loadLatestRun() {
   }
   currentGames = await getGamesForRun(currentRun.id);
   currentGames.sort((a, b) => a.openingId.localeCompare(b.openingId) || a.gameNumber - b.gameNumber);
-  currentRun.parallelGames = [1, 4, 8, 16].includes(Number(currentRun.parallelGames)) ? Number(currentRun.parallelGames) : 4;
+  currentRun.parallelGames = [1, 4, 8, 16].includes(Number(currentRun.parallelGames)) ? Number(currentRun.parallelGames) : 8;
   const selectedIds = new Set(currentRun.openings.map(item => item.id));
   $('#opening-picker').querySelectorAll('input[type="checkbox"]').forEach(input => {
     input.checked = selectedIds.has(input.value);
@@ -1058,7 +1109,9 @@ window.addEventListener('beforeunload', event => {
 async function initialize() {
   try {
     renderOpeningsPicker();
-    $('#parallel-info').textContent = 'Wähle 1, 4, 8 oder 16 aktive Partien. Eine gemeinsame Maia-Modellkopie hält den zusätzlichen Speicherbedarf niedrig; 16 kann auf schwächeren Geräten dennoch mehr RAM benötigen.';
+    const recommendedPool = chooseEnginePoolConfig({ parallelGames: 8 });
+    $('#parallel-info').textContent = 'Standard sind 8 aktive Partien. Auf diesem Gerät werden bis zu ' + recommendedPool.workerCount +
+      ' Maia-Worker mit jeweils ' + recommendedPool.threadsPerWorker + ' WASM-Thread(s) genutzt. Die Zahl passt sich an CPU, RAM und Browser-Isolation an.';
     db = await openDatabase();
     await loadLatestRun();
   } catch (error) {

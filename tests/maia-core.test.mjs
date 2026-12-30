@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { encodeHistory, mirrorUciMove, maiaMoveIndex, chooseMaiaMove } from '../src/js/engine/maia-core.js';
 import { nextWhiteOpeningMove, advanceOpeningLine } from '../src/js/features/opening-line.js';
+import { chooseEnginePoolConfig, selectLeastQueuedWorker } from '../src/js/engine/maia-client.js';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const BLACK_TO_MOVE = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 1';
@@ -154,4 +155,63 @@ test('Maia WDL conversion rejects invalid values and turns', async () => {
   assert.throws(() => maiaWdlForWhite([1, 2], 'w'));
   assert.throws(() => maiaWdlForWhite([1, NaN, 2], 'w'));
   assert.throws(() => maiaWdlForWhite([1, 2, 3], 'x'));
+});
+
+
+test('Android Maia pool uses two sessions only on higher-memory multi-core devices', () => {
+  assert.deepEqual(
+    chooseEnginePoolConfig({
+      parallelGames: 8,
+      hardwareConcurrency: 8,
+      deviceMemory: 8,
+      userAgent: 'Mozilla/5.0 (Linux; Android 17) Gecko/162.0 Firefox/162.0',
+      crossOriginIsolated: false,
+      sharedArrayBufferAvailable: false
+    }),
+    { workerCount: 2, threadsPerWorker: 1, isolated: false }
+  );
+  assert.deepEqual(
+    chooseEnginePoolConfig({
+      parallelGames: 8,
+      hardwareConcurrency: 4,
+      deviceMemory: 4,
+      userAgent: 'Mozilla/5.0 (Linux; Android 17) Gecko/162.0 Firefox/162.0',
+      crossOriginIsolated: true,
+      sharedArrayBufferAvailable: true
+    }),
+    { workerCount: 1, threadsPerWorker: 4, isolated: true }
+  );
+});
+
+test('desktop Maia pool respects the four-thread budget across sessions', () => {
+  assert.deepEqual(
+    chooseEnginePoolConfig({
+      parallelGames: 16,
+      hardwareConcurrency: 16,
+      deviceMemory: 16,
+      userAgent: 'Mozilla/5.0 (X11; Linux x86_64) Chrome/130.0',
+      crossOriginIsolated: true,
+      sharedArrayBufferAvailable: true
+    }),
+    { workerCount: 4, threadsPerWorker: 1, isolated: true }
+  );
+  assert.deepEqual(
+    chooseEnginePoolConfig({
+      parallelGames: 8,
+      hardwareConcurrency: 8,
+      deviceMemory: 16,
+      userAgent: 'Mozilla/5.0 (X11; Linux x86_64) Chrome/130.0',
+      crossOriginIsolated: true,
+      sharedArrayBufferAvailable: true
+    }),
+    { workerCount: 2, threadsPerWorker: 2, isolated: true }
+  );
+});
+
+test('Maia worker scheduling selects the least queued session and round-robins ties', () => {
+  assert.equal(selectLeastQueuedWorker([0, 0], 0), 0);
+  assert.equal(selectLeastQueuedWorker([1, 0], 0), 1);
+  assert.equal(selectLeastQueuedWorker([2, 1, 1], 2), 2);
+  assert.equal(selectLeastQueuedWorker([1, 1, 1], 1), 1);
+  assert.throws(() => selectLeastQueuedWorker([], 0));
 });
