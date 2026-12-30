@@ -19,5 +19,5 @@ export const MAIA_CONFIG = Object.freeze({
   }),
   cacheName: 'maia-chess-engine-v1',
   elo: Object.freeze({ min: 600, max: 2600, step: 100 }),
-  sampling: Object.freeze({ temperature: 1.0, topP: 0.95 })
+  sampling: Object.freeze({ temperature: 1.0, topP: 1.0 })
 });
