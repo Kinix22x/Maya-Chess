@@ -34,7 +34,7 @@ npm test
 npm run test:inference
 ```
 
-The automated tests cover Maia's 64×97 input tensor, side-to-move orientation, history padding, upstream golden tensor hashes for history enabled/disabled, legal-only move selection, and known move-vocabulary index values. GitHub Actions also downloads the real 5M model and WASM, verifies their SHA-256 hashes, compares ONNX outputs against upstream golden logits, and runs an end-to-end mobile Chromium game test.
+The automated tests cover Maia's 64×97 input tensor, side-to-move orientation, history padding, upstream golden tensor hashes for history enabled/disabled, legal-only move selection, and known move-vocabulary index values. GitHub Actions also downloads the real 5M model and WASM, verifies their SHA-256 hashes, compares ONNX outputs against upstream golden logits, and runs an end-to-end mobile Chromium game test covering gameplay, save/load, undo, cache reuse, built-in opening entries, custom PGN validation, and starting from a saved custom opening.
 
 ## Development branch
 
