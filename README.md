@@ -4,7 +4,7 @@ An independent, mobile-friendly chess website built around a locally running Mai
 
 ## Current features
 
-- Play on an interactive chessboard with legal-move validation.
+- Play on an interactive chessboard with legal-move validation and all four promotion choices.
 - Choose White, Black, or a random side.
 - Select a Maia rating from 600 to 2600 Elo in 100-point steps.
 - Start from built-in or custom SAN opening lines.
@@ -33,7 +33,7 @@ Then open `http://localhost:8000`.
 npm test
 ```
 
-The automated tests cover Maia's 64×97 input tensor, side-to-move orientation, history padding, and known move-vocabulary index values.
+The automated tests cover Maia's 64×97 input tensor, side-to-move orientation, history padding, upstream golden tensor hashes for history enabled/disabled, legal-only move selection, and known move-vocabulary index values. GitHub Actions also checks JavaScript syntax.
 
 ## Development branch
 
