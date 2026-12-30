@@ -213,6 +213,12 @@ function renderOpeningsPicker() {
     if (value === 1200) option.selected = true;
     elo.append(option);
   }
+  $('#select-all-openings').addEventListener('click', () => {
+    container.querySelectorAll('input[type="checkbox"]').forEach(input => { input.checked = true; });
+  });
+  $('#select-default-openings').addEventListener('click', () => {
+    container.querySelectorAll('input[type="checkbox"]').forEach(input => { input.checked = DEFAULT_OPENINGS.has(input.value); });
+  });
 }
 
 function renderRunButtons() {
@@ -300,10 +306,15 @@ function renderRun() {
 function renderLiveBoard(chess) {
   const board = $('#live-board');
   const rows = chess.board();
+  const history = chess.history({ verbose: true });
+  const lastMove = history.at(-1);
   board.replaceChildren();
   rows.forEach((row, rowIndex) => row.forEach((piece, columnIndex) => {
+    const squareName = 'abcdefgh'[columnIndex] + String(8 - rowIndex);
     const square = document.createElement('div');
     square.className = 'simulation-square ' + ((rowIndex + columnIndex) % 2 ? 'dark' : 'light');
+    if (lastMove?.from === squareName) square.classList.add('last-from');
+    if (lastMove?.to === squareName) square.classList.add('last-to');
     if (piece) {
       const glyph = document.createElement('span');
       glyph.className = piece.color === 'w' ? 'white-piece' : 'black-piece';
@@ -323,6 +334,51 @@ function renderLiveBoard(chess) {
     }
     board.append(square);
   }));
+}
+
+function softmaxWdl(values) {
+  if (!values || values.length !== 3 || !Array.from(values).every(Number.isFinite)) return null;
+  const max = Math.max(...values);
+  const exp = Array.from(values, value => Math.exp(value - max));
+  const sum = exp.reduce((total, value) => total + value, 0);
+  if (!Number.isFinite(sum) || sum <= 0) return null;
+  const [loss, draw, win] = exp.map(value => value / sum);
+  return { loss, draw, win };
+}
+
+function evaluationFromPrediction(values, sideToMove) {
+  const wdl = softmaxWdl(values);
+  if (!wdl) return null;
+  const white = sideToMove === 'w'
+    ? { win: wdl.win, draw: wdl.draw, loss: wdl.loss }
+    : { win: wdl.loss, draw: wdl.draw, loss: wdl.win };
+  return {
+    ...white,
+    whiteScore: white.win + white.draw * 0.5,
+    source: 'Maia-3'
+  };
+}
+
+function renderEvaluation(evaluation) {
+  const blackBar = $('#eval-black');
+  const whiteBar = $('#eval-white');
+  const score = $('#eval-white-score');
+  const caption = $('#evaluation-caption');
+  if (!evaluation) {
+    blackBar.style.height = '50%';
+    whiteBar.style.height = '50%';
+    score.textContent = '—';
+    caption.textContent = 'Maia-WDL wird nach der ersten Modellbewertung angezeigt. Kein Stockfish-Centpawnwert.';
+    return;
+  }
+  const whitePct = Math.max(0, Math.min(100, evaluation.whiteScore * 100));
+  blackBar.style.height = (100 - whitePct) + '%';
+  whiteBar.style.height = whitePct + '%';
+  score.textContent = Math.round(whitePct) + ' %';
+  caption.textContent = 'Letzte Maia-3-WDL-Einschätzung vor ihrem Zug · Weiß: ' +
+    Math.round(evaluation.win * 100) + ' % Sieg / ' +
+    Math.round(evaluation.draw * 100) + ' % Remis / ' +
+    Math.round(evaluation.loss * 100) + ' % Niederlage. Modellwert, keine Stockfish-Suche.';
 }
 
 function renderLiveMoves(chess) {
@@ -351,7 +407,7 @@ function renderLiveMoves(chess) {
   container.scrollTop = container.scrollHeight;
 }
 
-function renderCurrentGame(chess, openingName, gameNumber, message) {
+function renderCurrentGame(chess, openingName, gameNumber, message, evaluation = null) {
   $('#current-opening').textContent = openingName || 'Noch keine Partie';
   $('#current-game-number').textContent = gameNumber ? 'Partie ' + gameNumber : '—';
   $('#current-turn').textContent = message || 'Wartet auf die nächste Partie';
@@ -359,9 +415,11 @@ function renderCurrentGame(chess, openingName, gameNumber, message) {
   if (chess) {
     renderLiveBoard(chess);
     renderLiveMoves(chess);
+    renderEvaluation(evaluation);
   } else {
     $('#live-board').replaceChildren();
     $('#live-moves').replaceChildren();
+    renderEvaluation(null);
   }
 }
 
@@ -385,6 +443,7 @@ async function playGame(opening, gameNumber, elo, seed, speedMode = 'live') {
   const script = openingWhiteMoves(opening);
   let scriptIndex = 0;
   let capped = false;
+  let latestEvaluation = null;
   const random = mulberry32(seed);
   renderCurrentGame(chess, opening.name, gameNumber, 'Startposition wird vorbereitet');
   if (speedMode === 'live') await new Promise(resolve => setTimeout(resolve, 30));
@@ -416,6 +475,7 @@ async function playGame(opening, gameNumber, elo, seed, speedMode = 'live') {
         elo,
         useHistory: false
       });
+      latestEvaluation = evaluationFromPrediction(prediction.values, chess.turn());
       const move = chooseMaiaMove(chess, prediction.policy, {
         ...MAIA_CONFIG.sampling,
         random
@@ -433,7 +493,8 @@ async function playGame(opening, gameNumber, elo, seed, speedMode = 'live') {
         chess,
         opening.name,
         gameNumber,
-        isScripted ? 'Weiß: vorgegebener Eröffnungszug' : 'Maia: ' + (lastMove ? lastMove.san : 'Zug')
+        isScripted ? 'Weiß: vorgegebener Eröffnungszug' : 'Maia: ' + (lastMove ? lastMove.san : 'Zug'),
+        latestEvaluation
       );
     }
     if (speedMode === 'live') await new Promise(resolve => setTimeout(resolve, 25));
