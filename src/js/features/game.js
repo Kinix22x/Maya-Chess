@@ -10,9 +10,19 @@ const PIECES = {
   b: { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' }
 };
 
-let setup = getSetup() || { side: 'white', elo: 1200, opening: 'standard', openingName: 'Standard', openingMoves: '', time: 'unlimited' };
+const storedSetup = getSetup() || {};
+const storedElo = Number(storedSetup.elo);
+let setup = {
+  ...storedSetup,
+  side: ['white', 'black', 'random'].includes(storedSetup.side) ? storedSetup.side : 'white',
+  elo: Number.isInteger(storedElo) && storedElo >= 600 && storedElo <= 2600 && storedElo % 100 === 0
+    ? storedElo
+    : 1200,
+  openingName: typeof storedSetup.openingName === 'string' ? storedSetup.openingName : 'Standard',
+  openingMoves: typeof storedSetup.openingMoves === 'string' ? storedSetup.openingMoves : ''
+};
 let playerColor = setup.side === 'black' ? 'b' : setup.side === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : 'w';
-let elo = Number(setup.elo) || 1200;
+let elo = setup.elo;
 let chess = new Chess();
 let openingPlyCount = 0;
 let selectedSquare = null;
@@ -58,7 +68,7 @@ function createEngine() {
 
 function setupOpening() {
   const game = new Chess();
-  if (setup.openingMoves && setup.openingMoves.trim()) {
+  if (setup.openingMoves.trim()) {
     game.loadPgn(`${setup.openingMoves.trim()} *`);
   }
   return game;
@@ -116,6 +126,12 @@ function renderBoard() {
       piece.textContent = PIECES[cell.color][cell.type];
       button.append(piece);
     }
+    if (columnIndex === 0) {
+      const rankLabel = document.createElement('span');
+      rankLabel.className = 'square-rank';
+      rankLabel.textContent = square[1];
+      button.append(rankLabel);
+    }
     if (rowIndex === 7) {
       const fileLabel = document.createElement('span');
       fileLabel.className = 'square-file';
@@ -161,9 +177,7 @@ function renderMoveList() {
 function updateTurnStatus(message = '') {
   if (message) {
     $('#turn-status').textContent = message;
-    return;
-  }
-  if (chess.isCheckmate()) {
+  } else if (chess.isCheckmate()) {
     const winner = chess.turn() === 'w' ? 'Schwarz' : 'Weiß';
     $('#turn-status').textContent = `Matt – ${winner} gewinnt.`;
   } else if (chess.isDraw()) {
@@ -189,8 +203,8 @@ function makeHeaders() {
     'Event', 'Maia Chess',
     'White', playerColor === 'w' ? 'Du' : 'Maia',
     'Black', playerColor === 'b' ? 'Du' : 'Maia',
-    'WhiteElo', playerColor === 'w' ? 'Human' : String(elo),
-    'BlackElo', playerColor === 'b' ? 'Human' : String(elo)
+    'WhiteElo', playerColor === 'w' ? '?' : String(elo),
+    'BlackElo', playerColor === 'b' ? '?' : String(elo)
   );
 }
 
@@ -279,8 +293,9 @@ function applyHumanMove(move) {
     selectedSquare = null;
     selectedMoves = [];
     currentGameId = null;
+    const promotionNames = { q: 'Dame', r: 'Turm', b: 'Läufer', n: 'Springer' };
     $('#board-hint').textContent = result.isPromotion()
-      ? 'Bauernumwandlung: Dame gewählt.'
+      ? `Bauernumwandlung: ${promotionNames[result.promotion] || 'Figur'} gewählt.`
       : `Dein Zug: ${result.san}`;
     renderAll();
     if (!chess.isGameOver()) maybeMaiaMove();
@@ -297,6 +312,10 @@ $('#chess-board').addEventListener('click', event => {
     const candidates = selectedMoves.filter(move => move.to === square);
     if (candidates.length > 1 && candidates.some(move => move.promotion)) {
       promotionChoices = candidates;
+      document.querySelectorAll('[data-promotion]').forEach(button => {
+        button.textContent = PIECES[playerColor][button.dataset.promotion];
+        button.classList.toggle('black-promotion-piece', playerColor === 'b');
+      });
       $('#promotion-dialog').showModal();
     } else {
       applyHumanMove(candidates[0]);
