@@ -1,31 +1,48 @@
-# Maia Chess – modularer Website-Start
+# Maia Chess
 
-Dies ist das eigene Website-Grundgerüst für das Maia-Chess-Projekt. Die Oberfläche ist responsiv und in getrennte Seiten/JavaScript-Module aufgeteilt.
+An independent, mobile-friendly chess website built around a locally running Maia-3 5M browser engine.
 
-## Enthalten
-- `index.html`: Dashboard und Projekt-Roadmap
-- `setup.html`: Seite, Elo (600–2600), Eröffnung und Bedenkzeit konfigurieren
-- `openings.html`: eingebaute Eröffnungsvorlagen sowie eigene lokale Einträge verwalten
-- `game.html`: transparenter Integrationsstatus; zeigt die letzte Konfiguration
-- `src/js/storage.js`: lokale Speicherung
-- `src/js/opening-data.js`: Eröffnungskatalog
-- `src/js/features/`: getrennte Logik je Funktion
+## Current features
 
-## Wichtig: Engine-Status
-**Die echte Maia-Engine ist in diesem Startpaket noch nicht eingebunden.** Es gibt absichtlich keinen Ersatz-Bot. Der echte Maia-Spielbereich kann vorerst separat unter https://mobilemaia.org/play/ getestet werden.
+- Play on an interactive chessboard with legal-move validation.
+- Choose White, Black, or a random side.
+- Select a Maia rating from 600 to 2600 Elo in 100-point steps.
+- Start from built-in or custom SAN opening lines.
+- Save and reload games locally in the same browser.
+- Maia inference runs in a Web Worker using ONNX Runtime Web/WASM. The model and runtime are downloaded once, integrity-checked, and cached by the browser.
 
-## Nächster technischer Schritt
-Die Browser-Ausgabe von Mobile Maia wird aus dem Quellcode gebaut und anschließend als `/play/`-Bundle in diese Website integriert. Die eigentliche Flutter-App nutzt Browser-Adapter und Maia-5M-Inferenz; das ist keine simple JavaScript-Bot-Bibliothek.
+## Maia model
 
-Upstream:
-- Website/Browser-Build: https://github.com/Dash1971/mobilemaia.org
-- Android-App-Quellcode: https://github.com/Dash1971/maia-chess-android
-- Browser-App testen: https://mobilemaia.org/play/
+The engine uses **Maia-3 5M** (five million parameters), not the separate 79M Android model. On a first game, the page downloads roughly 36 MB (model + WASM runtime). Later visits can reuse the browser cache. The engine is not a Stockfish search engine: it predicts human-like move choices from Maia's learned move policy and selects only from legal moves.
 
-Die Integration muss die Upstream-Lizenzbedingungen beachten. Das Mobile-Maia-Websiteprojekt ist AGPL-3.0-only; eingebundene App-Bestandteile behalten ihre jeweiligen Hinweise/Lizenzen. Vollständige Lizenz- und NOTICE-Dateien müssen mit dem Quellcode übernommen werden.
+The model and WASM files are downloaded from immutable/version-pinned upstream URLs and verified against SHA-256 hashes before use.
 
-## Lokal testen
-Alle Dateien in einen Ordner entpacken und über einen lokalen HTTP-Server bereitstellen (z. B. `python -m http.server 8000`), dann `http://localhost:8000` aufrufen.
+## Run locally
 
-## Veröffentlichung
-Für eine dauerhafte eigene Website eignet sich GitHub Pages. Dafür muss Pages im Repository aktiviert und ein Deploy eingerichtet werden.
+Serve the repository over HTTP or HTTPS (not by opening the HTML file directly). For example:
+
+```bash
+python -m http.server 8000
+```
+
+Then open `http://localhost:8000`.
+
+## Tests
+
+```bash
+npm test
+```
+
+The automated tests cover Maia's 64×97 input tensor, side-to-move orientation, history padding, and known move-vocabulary index values.
+
+## Development branch
+
+Current work is being developed on:
+
+https://github.com/Kinix22x/Maya-Chess/tree/integration/maia5m-browser
+
+The GitHub Pages deployment workflow currently publishes `main`; this development branch is not live until it is merged or separately deployed.
+
+## Licenses and attributions
+
+See [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The Maia adaptation is AGPL-3.0-only; included third-party runtime components retain their own licenses.
