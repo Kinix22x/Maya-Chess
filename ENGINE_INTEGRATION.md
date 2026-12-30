@@ -60,4 +60,4 @@ The pure encoder tests also compare the exact input tensor SHA-256 against upstr
 - Android Maia implementation: https://github.com/Dash1971/maia-chess-android
 - Chess rules library: https://github.com/jhlywa/chess.js
 
-See `LICENSE` and `THIRD_PARTY_NOTICES.md` for notices.
+The Maia-3 5M model itself is distributed under AGPL-3.0 according to the model distributor's third-party notices; the Android app reference source has a separate MIT licence. See `LICENSE`, `src/js/third-party/maia-chess-android-MIT-LICENSE.txt`, and `THIRD_PARTY_NOTICES.md` for the separate notices.
