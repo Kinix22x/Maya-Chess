@@ -22,7 +22,7 @@ let setup = {
   openingMoves: typeof storedSetup.openingMoves === 'string' ? storedSetup.openingMoves : ''
 };
 let playerColor = setup.side === 'black' ? 'b' : setup.side === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : 'w';
-const chessComRapidElo = setup.elo;
+let chessComRapidElo = setup.elo;
 let elo = toMaiaElo(chessComRapidElo);
 let chess = new Chess();
 let openingPlyCount = 0;
@@ -396,6 +396,7 @@ $('#load-game').addEventListener('click', () => {
     playerColor = saved.playerColor === 'b' ? 'b' : 'w';
     const savedRapidElo = Number(saved.chessComRapidElo);
     if (Number.isInteger(savedRapidElo) && Object.hasOwn(MAIA_CONFIG.chessComRapidToMaia, savedRapidElo)) {
+      chessComRapidElo = savedRapidElo;
       elo = toMaiaElo(savedRapidElo);
     }
     openingPlyCount = 0;
