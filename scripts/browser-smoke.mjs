@@ -22,13 +22,6 @@ try {
 
   const page = await context.newPage();
   const pageErrors = [];
-  const assetRequests = [];
-  context.on('request', request => {
-    const url = request.url();
-    if (url.includes('maia3-5m.onnx') || url.includes('ort-wasm-simd-threaded.wasm')) {
-      assetRequests.push(url);
-    }
-  });
   page.on('pageerror', error => pageErrors.push(error.message));
 
   console.log('Opening the mobile game screen…');
@@ -40,8 +33,12 @@ try {
     undefined,
     { timeout: 240000 }
   );
-  assert.ok(assetRequests.some(url => url.includes('maia3-5m.onnx')), 'The real Maia model should be downloaded on first load');
-  assert.ok(assetRequests.some(url => url.includes('ort-wasm-simd-threaded.wasm')), 'The ONNX WASM should be downloaded on first load');
+  const cachedAssets = await page.evaluate(async () => {
+    const cache = await caches.open('maia-chess-engine-v1');
+    return (await cache.keys()).map(request => request.url);
+  });
+  assert.ok(cachedAssets.some(url => url.includes('maia3-5m.onnx')), 'The Maia model should be present in CacheStorage');
+  assert.ok(cachedAssets.some(url => url.includes('ort-wasm-simd-threaded.wasm')), 'The ONNX WASM should be present in CacheStorage');
 
   const boardSquares = await page.locator('#chess-board [data-square]').count();
   assert.equal(boardSquares, 64, 'The game board must render 64 interactive squares');
@@ -81,15 +78,19 @@ try {
     { timeout: 10000 }
   );
 
-  console.log('Reloading to verify that the model and WASM are reused from CacheStorage…');
-  const downloadsBeforeReload = assetRequests.length;
+  console.log('Reloading with binary network requests blocked to verify CacheStorage reuse…');
+  const blockedAssetRequests = [];
+  await context.route(/maia3-5m\\.onnx|ort-wasm-simd-threaded\\.wasm/, async route => {
+    blockedAssetRequests.push(route.request().url());
+    await route.abort();
+  });
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForFunction(
     () => document.querySelector('#engine-state')?.textContent.trim() === 'BEREIT',
     undefined,
     { timeout: 60000 }
   );
-  assert.equal(assetRequests.length, downloadsBeforeReload, 'Model and WASM should be served from the browser cache on reload');
+  assert.deepEqual(blockedAssetRequests, [], 'Cached model and WASM should avoid network requests on reload');
 
   assert.deepEqual(pageErrors, [], `Browser runtime errors: ${pageErrors.join('; ')}`);
   console.log('PASS: mobile Chromium downloaded and cached Maia, played a legal reply, saved/reloaded the game, undid the turn, and reused cached assets.');
