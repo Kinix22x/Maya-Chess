@@ -46,3 +46,8 @@
 - The archive viewer lists all completed games in the currently selected run, grouped by opening, and allows move-by-move playback.
 - The representative "average game" is a conditional majority line: at each position, it chooses the most frequent next move among games that share the already-selected move prefix. It is not a literal arithmetic average of games.
 - Archived PGNs are stored in IndexedDB and remain local to the browser.
+
+
+## Chess.com Rapid rating mapping
+
+The game and simulation UI now labels the selected target as Chess.com Rapid (600–2200, 200-point steps). Before Maia inference it maps the target through a provisional table to Maia input ratings 1000–2200. Both values are stored separately. This conversion is approximate and must be calibrated against a larger sample before claiming precise equivalence.
