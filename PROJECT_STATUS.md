@@ -12,7 +12,7 @@
 - [x] Web Worker + ONNX Runtime Web/WASM inference adapter
 - [x] Startup smoke test runs a real ONNX forward pass before the engine reports ready
 - [x] CI downloads the pinned Maia model and WASM, verifies SHA-256, then compares real ONNX outputs against upstream 5M golden logits
-- [x] Mobile Chromium end-to-end test: first-load engine init, human move, real Maia reply, save/load, and undo
+- [x] Mobile Chromium end-to-end test: first-load engine init, human move, real Maia reply, save/load, undo, and verified CacheStorage reuse on reload
 - [x] Pinned model/runtime assets with SHA-256 verification and browser cache
 - [x] Local save/load/delete of games in the browser
 - [x] Attribution and third-party license notices
@@ -22,7 +22,8 @@
 
 - [x] Run automated adapter tests in GitHub Actions (11 tests passing)
 - [x] Verify the actual model makes a real Maia move in desktop Chromium (Android device/browser test remains open)
-- [ ] Test first download, cache reuse, and memory use on Android
+- [x] Verify first download and CacheStorage reuse in mobile-sized Chromium
+- [ ] Measure memory use and stability on a physical Android device
 - [ ] Test every bundled opening and custom opening end-to-end
 - [x] Verify save/load and undo in mobile-sized Chromium viewport (physical Android browser test remains open)
 - [x] Promotion choice UI (queen, rook, bishop, knight)
