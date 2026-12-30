@@ -50,7 +50,6 @@ export function encodeHistory(positions, useHistory = false) {
       if (file !== 8) throw new Error('Invalid FEN rank width.');
     });
   });
-  // Channel 96 is intentionally left at zero for every square.
   return tokens;
 }
 
@@ -64,6 +63,9 @@ export function mirrorUciMove(uci) {
 
 /** Returns the exact index in Maia's 4,352-entry move policy vocabulary. */
 export function maiaMoveIndex(uci, blackToMove = false) {
+  if (typeof uci !== 'string' || !/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(uci)) {
+    throw new Error(`Invalid UCI move: ${uci}`);
+  }
   const normalized = blackToMove ? mirrorUciMove(uci) : uci;
   if (normalized.length === 5) {
     const fromFile = normalized.charCodeAt(0) - 97;
