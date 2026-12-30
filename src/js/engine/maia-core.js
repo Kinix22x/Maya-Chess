@@ -139,3 +139,27 @@ export async function sha256(bytes) {
     .map(byte => byte.toString(16).padStart(2, '0'))
     .join('');
 }
+
+
+/**
+ * Converts Maia-3 value logits [loss, draw, win] for the side to move
+ * into White-perspective W/D/L probabilities. This is a model estimate,
+ * not a searched centipawn evaluation.
+ */
+export function maiaWdlForWhite(values, sideToMove) {
+  if (!values || values.length !== 3 || !Array.from(values).every(Number.isFinite)) {
+    throw new Error('Maia returned invalid value logits.');
+  }
+  if (sideToMove !== 'w' && sideToMove !== 'b') {
+    throw new Error('Invalid side-to-move for Maia WDL conversion.');
+  }
+  const max = Math.max(...values);
+  const exp = Array.from(values, value => Math.exp(value - max));
+  const sum = exp.reduce((total, value) => total + value, 0);
+  if (!Number.isFinite(sum) || sum <= 0) throw new Error('Maia returned invalid WDL probabilities.');
+  const [loss, draw, win] = exp.map(value => value / sum);
+  const white = sideToMove === 'w'
+    ? { win, draw, loss }
+    : { win: loss, draw, loss: win };
+  return { ...white, whiteScore: white.win + white.draw * 0.5 };
+}
