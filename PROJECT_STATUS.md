@@ -6,6 +6,7 @@
 - [x] Keep 4, 1, and 16 as selectable alternatives; 4 is the lower-load option.
 - [x] Replace the single serialized inference queue with an adaptive worker pool.
 - [x] Scale to up to 4 independent Maia-3 5M sessions on high-end Android devices, with conservative 3/2-session tiers when RAM reporting or hardware capacity is lower.
+- [x] Fall back to the number of sessions that successfully initialized if the device cannot allocate another model copy; record the actual ready worker count.
 - [x] Distribute requests to the least-queued session; each worker serializes its own inference requests.
 - [x] Divide the WASM thread budget across sessions, using multi-threading only when cross-origin isolation and SharedArrayBuffer are available.
 - [x] Measure end-to-end prediction latency, ONNX model runtime, and worker/transfer overhead per completed game and in the simulation summary.
