@@ -30,7 +30,7 @@
 
       <section class="page-intro">
         <h2>Welche Eröffnung punktet am besten?</h2>
-        <p>Maia-3 5M spielt gegen sich selbst. Die ausgewählte Chess.com-Rapid-Elo wird intern auf die Maia-Eingabeskala umgerechnet. Schwarz antwortet von Anfang an frei. Weiß versucht die vorgegebenen weißen Eröffnungszüge weiterzuspielen, solange sie legal sind. Danach spielen beide Seiten vollständig mit Maia.</p>
+        <p>Maia-3 5M spielt gegen sich selbst. Die ausgewählte Chess.com-Rapid-Elo wird intern auf die Maia-Eingabeskala umgerechnet. Schwarz antwortet von Anfang an frei. Weiß versucht die vorgegebenen weißen Eröffnungszüge weiterzuspielen, solange sie legal sind. Danach spielen beide Seiten vollständig mit Maia. Die Anzahl aktiver Partien wird automatisch an das Gerät angepasst.</p>
       </section>
 
       <section class="panel setup-panel">
@@ -45,10 +45,11 @@
           <label><span class="field-label">PARTIEN JE ERÖFFNUNG</span><input id="games-per-opening" class="text-field" type="number" min="1" max="1000000" step="1" value="100"><small class="field-hint">Eigene Zahl von 1 bis 1.000.000 je Eröffnung.</small></label>
           <label><span class="field-label">SIMULATIONSTEMPO</span><select id="simulation-speed" class="select-field"><option value="live">Live – Brett und Züge anzeigen</option><option value="turbo">Turbo – Anzeige stark reduzieren</option><option value="max">Turbo+ – Brett erst nach Partie aktualisieren</option></select><small class="field-hint">Die Elo-Auswahl ist Chess.com Rapid (600–2200 in 200er-Schritten); intern verwendet Maia die vorläufig zugeordneten Werte von 1000 bis 2200. Turbo ändert nicht Maia, Elo oder Sampling.</small></label>
         </div>
+        <p class="field-hint" id="parallel-info">Parallele Partien werden automatisch passend zu CPU und Arbeitsspeicher gewählt.</p>
         <div class="simulation-actions">
           <button class="button primary" id="start-simulation" type="button">Simulation starten</button>
           <button class="button primary" id="resume-simulation" type="button" hidden>Fortsetzen</button>
-          <button class="button secondary" id="pause-simulation" type="button" hidden>Nach aktueller Partie pausieren</button>
+          <button class="button secondary" id="pause-simulation" type="button" hidden>Nach laufenden Partien pausieren</button>
         </div>
         <p class="storage-note">Ergebnisse werden nach jeder beendeten Partie dauerhaft in diesem Browser gespeichert. Bei einem Neustart wird eine nicht fertig gewordene Partie erneut begonnen; bereits gezählte Partien werden nicht doppelt gezählt.</p>
       </section>
@@ -66,7 +67,7 @@
       </section>
 
       <section class="panel progress-panel">
-        <div class="section-heading"><div><div class="eyebrow">GESAMTFORTSCHRITT</div><h2>Simulation</h2></div><span class="state-chip">EINE PARTIE GLEICHZEITIG · TURBO VERFÜGBAR</span></div>
+        <div class="section-heading"><div><div class="eyebrow">GESAMTFORTSCHRITT</div><h2>Simulation</h2></div><span class="state-chip">AUTOMATISCH BIS ZU 4 PARALLELE PARTIEN</span></div>
         <div class="progress-track"><div id="progress-fill" class="progress-fill"></div></div>
         <p id="eta-label" class="field-hint eta-label">Restzeit wird nach der ersten Partie geschätzt.</p>
         <p id="capped-note" class="field-hint capped-note" hidden></p>
@@ -141,7 +142,7 @@
           <li>Die aktuelle Spielseite verwendet Maia ohne Positionshistorie. Diese Einstellung bleibt im gesamten Lauf unverändert.</li>
           <li>Die Live-Bewertungsleiste zeigt Maia-3s WDL-Ausgabe aus Sicht von Weiß (Sieg/Remis/Niederlage), nicht eine Stockfish-Suche oder Centipawn-Bewertung.</li>
         </ul>
-        <p class="field-hint">Wichtig: Dieser Browser-Pilot ist ein technischer Funktionstest, noch keine belastbare wissenschaftliche Rangliste. Turbo reduziert die Live-Anzeige und Wartepausen, verändert aber keine Maia-Berechnung. Auf Android läuft absichtlich nur eine Partie gleichzeitig; sehr große Läufe können den lokalen Speicher des Browsers überschreiten. Für Millionenpartien brauchen wir einen Server-Runner. Für 10.000 bis 1.000.000 Partien je Gruppe brauchen wir später einen dauerhaften Server-Runner.</p>
+        <p class="field-hint">Wichtig: Dieser Browser-Pilot ist ein technischer Funktionstest, noch keine belastbare wissenschaftliche Rangliste. Bis zu vier Spielverläufe laufen automatisch parallel. Damit Android nicht mehrere Modellkopien laden muss, teilen sich alle Partien eine Maia-Modellinstanz und einen kontrollierten Inferenz-Worker; die eigentlichen Modellaufrufe werden nacheinander abgearbeitet. Im Parallelmodus wird das gemeinsame Live-Brett aus Performancegründen nicht laufend aktualisiert; jede fertige Partie erscheint im Archiv. Sehr große Läufe können den lokalen Browserspeicher überschreiten; für Millionenpartien ist später ein Server-Runner sinnvoll.</p>
       </section>
 
       <footer class="footer">MAYA CHESS · MAIA-3 5M · ERGEBNISSE BLEIBEN LOKAL AUF DIESEM GERÄT</footer>
