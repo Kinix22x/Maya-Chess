@@ -3,7 +3,7 @@ import { BUILTIN_OPENINGS } from '../opening-data.js';
 import { getCustomOpenings } from '../storage.js';
 import { MAIA_CONFIG } from '../engine/maia-config.js';
 import { MaiaClient } from '../engine/maia-client.js';
-import { chooseMaiaMove } from '../engine/maia-core.js';
+import { chooseMaiaMove, maiaWdlForWhite } from '../engine/maia-core.js';
 
 const $ = selector => document.querySelector(selector);
 const DB_NAME = 'maya-opening-research';
@@ -336,29 +336,6 @@ function renderLiveBoard(chess) {
   }));
 }
 
-function softmaxWdl(values) {
-  if (!values || values.length !== 3 || !Array.from(values).every(Number.isFinite)) return null;
-  const max = Math.max(...values);
-  const exp = Array.from(values, value => Math.exp(value - max));
-  const sum = exp.reduce((total, value) => total + value, 0);
-  if (!Number.isFinite(sum) || sum <= 0) return null;
-  const [loss, draw, win] = exp.map(value => value / sum);
-  return { loss, draw, win };
-}
-
-function evaluationFromPrediction(values, sideToMove) {
-  const wdl = softmaxWdl(values);
-  if (!wdl) return null;
-  const white = sideToMove === 'w'
-    ? { win: wdl.win, draw: wdl.draw, loss: wdl.loss }
-    : { win: wdl.loss, draw: wdl.draw, loss: wdl.win };
-  return {
-    ...white,
-    whiteScore: white.win + white.draw * 0.5,
-    source: 'Maia-3'
-  };
-}
-
 function renderEvaluation(evaluation) {
   const blackBar = $('#eval-black');
   const whiteBar = $('#eval-white');
@@ -475,7 +452,7 @@ async function playGame(opening, gameNumber, elo, seed, speedMode = 'live') {
         elo,
         useHistory: false
       });
-      latestEvaluation = evaluationFromPrediction(prediction.values, chess.turn());
+      latestEvaluation = maiaWdlForWhite(prediction.values, chess.turn());
       const move = chooseMaiaMove(chess, prediction.policy, {
         ...MAIA_CONFIG.sampling,
         random
