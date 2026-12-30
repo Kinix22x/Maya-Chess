@@ -596,6 +596,12 @@ async function loadLatestRun() {
     await saveRun(currentRun);
   }
   currentGames = await getGamesForRun(currentRun.id);
+  const selectedIds = new Set(currentRun.openings.map(item => item.id));
+  $('#opening-picker').querySelectorAll('input[type="checkbox"]').forEach(input => {
+    input.checked = selectedIds.has(input.value);
+  });
+  $('#simulation-elo').value = String(currentRun.elo);
+  $('#games-per-opening').value = String(currentRun.gamesPerOpening);
   if (currentRun.status === 'completed') {
     setStatus('Letzter Lauf abgeschlossen', totalCompleted(currentRun) + ' Partien sind auf diesem Gerät gespeichert.', 'success');
   } else {

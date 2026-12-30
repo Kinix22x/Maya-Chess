@@ -143,7 +143,27 @@ try {
   assert.equal(await page.locator('#move-count').innerText(), '5 HALBZÜGE');
   assert.equal(await page.locator('#turn-status').innerText(), 'Du bist am Zug.');
   assert.deepEqual(pageErrors, [], `Browser runtime errors: ${pageErrors.join('; ')}`);
-  console.log('PASS: mobile Chromium verified built-in openings, valid custom PGN saving, invalid PGN rejection, custom-position startup, Maia play, saves, undo, and cache reuse.');
+
+  console.log('Running a one-game real Maia opening-simulation smoke test…');
+  await page.goto(`${baseUrl}/simulation.html`, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => document.querySelectorAll('#opening-picker input').length >= 9);
+  await page.locator('#opening-picker input').evaluateAll(inputs => {
+    inputs.forEach(input => { input.checked = input.value === 'italian'; });
+  });
+  await page.locator('#simulation-elo').selectOption('1200');
+  await page.locator('#games-per-opening').fill('1');
+  await page.locator('#start-simulation').click();
+  await page.waitForFunction(
+    () => document.querySelector('#simulation-status')?.textContent.trim() === 'Simulation abgeschlossen',
+    undefined,
+    { timeout: 240000 }
+  );
+  assert.equal(await page.locator('#completed-count').innerText(), '1', 'One real Maia pilot game should be committed');
+  assert.equal(await page.locator('#target-count').innerText(), '1', 'Simulation target should be one game');
+  assert.equal(await page.locator('#opening-results tbody tr').count(), 1, 'The pilot opening should appear in live results');
+  assert.equal(await page.locator('#export-pgn').isDisabled(), false, 'Completed pilot PGN export should be enabled');
+  assert.deepEqual(pageErrors, [], `Simulation browser runtime errors: ${pageErrors.join('; ')}`);
+  console.log('PASS: mobile Chromium verified real Maia play, cached loading, custom openings, save/load, undo, and a complete Maia-vs-Maia opening-simulation game.');
 } finally {
   await browser.close();
 }
