@@ -25,6 +25,8 @@ let wakeLock = null;
 let currentGames = [];
 let archiveOpeningId = '';
 let archiveView = null;
+let activeGameCount = 0;
+let completionQueue = Promise.resolve();
 
 function openDatabase() {
   return new Promise((resolve, reject) => {
@@ -142,6 +144,7 @@ function makeRun(openings, chessComRapidElo, gamesPerOpening, speedMode) {
     chessComRapidElo,
     gamesPerOpening,
     speedMode,
+    parallelGames: recommendParallelGames(),
     model: MAIA_CONFIG.model.id,
     modelSha256: MAIA_CONFIG.model.sha256,
     sampling: { ...MAIA_CONFIG.sampling },
@@ -182,6 +185,19 @@ function formatDuration(milliseconds) {
   if (hours) return hours + ' Std. ' + minutes + ' Min.';
   if (minutes) return minutes + ' Min. ' + seconds + ' Sek.';
   return seconds + ' Sek.';
+}
+
+function recommendParallelGames() {
+  // Active game states are cheap; the Maia model itself stays in one worker/session.
+  // Limit mobile concurrency by the browser's approximate CPU and RAM reports.
+  const cores = Math.max(1, Math.floor(Number(navigator.hardwareConcurrency) || 2));
+  const reportedMemory = Number(navigator.deviceMemory);
+  const memoryGB = Number.isFinite(reportedMemory) && reportedMemory > 0
+    ? reportedMemory
+    : (cores >= 8 ? 8 : 4);
+  const cpuLimit = cores >= 8 ? 4 : cores >= 6 ? 3 : cores >= 4 ? 2 : 1;
+  const memoryLimit = memoryGB >= 8 ? 4 : memoryGB >= 6 ? 3 : memoryGB >= 4 ? 2 : 1;
+  return Math.max(1, Math.min(4, cpuLimit, memoryLimit));
 }
 
 function setStatus(title, detail, tone = 'neutral') {
@@ -297,7 +313,8 @@ function renderRun() {
   $('#progress-label').textContent = pct.toFixed(1) + ' % abgeschlossen · Chess.com Rapid ' + (currentRun.chessComRapidElo ?? 'unbekannt');
   $('#eta-label').textContent = eta;
   $('#run-meta').textContent = currentRun.openings.length + ' Eröffnungen · ' + currentRun.gamesPerOpening +
-    ' Partien je Eröffnung · Chess.com Rapid ' + (currentRun.chessComRapidElo ?? 'unbekannt') + ' · Maia-Eingabe ' + currentRun.elo;
+    ' Partien je Eröffnung · ' + (currentRun.parallelGames || 1) + ' parallele Partien · Chess.com Rapid ' +
+    (currentRun.chessComRapidElo ?? 'unbekannt') + ' · Maia-Eingabe ' + currentRun.elo;
   if (allStats.capped) {
     $('#capped-note').hidden = false;
     $('#capped-note').textContent = allStats.capped + ' Partie(n) erreichten das Sicherheitslimit von ' + MAX_PLIES +
@@ -534,6 +551,52 @@ function cloneRun(run) {
   return { ...run, openings: run.openings.map(opening => ({ ...opening })) };
 }
 
+function persistCompletedGame(opening, gameNumber, gameResult) {
+  // Completions are committed in one queue so concurrent games cannot overwrite
+  // each other's counters or produce stale IndexedDB run snapshots.
+  const task = completionQueue.then(async () => {
+    const nextRun = cloneRun(currentRun);
+    const nextOpening = nextRun.openings.find(item => item.id === opening.id);
+    nextOpening.completed += 1;
+    if (gameResult.outcome === 'whiteWins') nextOpening.whiteWins += 1;
+    else if (gameResult.outcome === 'blackWins') nextOpening.blackWins += 1;
+    else if (gameResult.outcome === 'draws') nextOpening.draws += 1;
+    else nextOpening.capped += 1;
+    nextRun.currentOpeningId = opening.id;
+    nextRun.totalDurationMs = (nextRun.totalDurationMs || 0) + gameResult.durationMs;
+    nextRun.averageGameDurationMs = nextRun.totalDurationMs / totalCompleted(nextRun);
+    nextRun.updatedAt = new Date().toISOString();
+
+    const game = {
+      id: nextRun.id + ':' + opening.id + ':' + gameNumber,
+      runId: nextRun.id,
+      openingId: opening.id,
+      openingName: opening.name,
+      gameNumber,
+      elo: nextRun.elo,
+      chessComRapidElo: nextRun.chessComRapidElo,
+      maiaElo: nextRun.elo,
+      model: nextRun.model,
+      modelSha256: nextRun.modelSha256,
+      sampling: nextRun.sampling,
+      useHistory: nextRun.useHistory,
+      ...gameResult
+    };
+
+    await commitCompletedGame(nextRun, game);
+    currentGames.push(game);
+    currentRun = nextRun;
+    // Keep durable per-game commits, but batch expensive dashboard updates.
+    const fastMode = currentRun.speedMode === 'max' || currentRun.speedMode === 'turbo';
+    const refreshUi = !fastMode || gameNumber === 1 || gameNumber % 10 === 0 ||
+      nextOpening.completed === nextOpening.total;
+    if (refreshUi) renderRun();
+    if (refreshUi) renderArchiveViewer();
+  });
+  completionQueue = task.catch(() => {});
+  return task;
+}
+
 async function obtainEngine() {
   if (engine?.ready) return engine;
   if (!engine) {
@@ -573,70 +636,83 @@ async function executeRun() {
   if (!currentRun || running) return;
   running = true;
   pauseRequested = false;
+  activeGameCount = 0;
   currentRun.status = 'running';
   currentRun.updatedAt = new Date().toISOString();
   currentRun.startedAt ||= currentRun.updatedAt;
+  currentRun.parallelGames = Math.max(1, Math.min(4, currentRun.parallelGames || recommendParallelGames()));
+  completionQueue = Promise.resolve();
   await saveRun(currentRun);
   renderRunButtons();
   await acquireWakeLock();
 
   try {
-    setStatus('Maia wird vorbereitet', 'Ein einzelner Modell-Worker wird verwendet, damit der Arbeitsspeicher auf Android nicht durch mehrere Modellkopien belastet wird.', 'working');
+    const parallelGames = currentRun.parallelGames;
+    setStatus(
+      'Maia wird vorbereitet',
+      parallelGames + ' Spielverläufe werden vorbereitet · eine Maia-Modellkopie und ein kontrollierter Inferenz-Worker',
+      'working'
+    );
     await obtainEngine();
 
     for (const openingId of currentRun.openings.map(item => item.id)) {
-      while (true) {
-        const opening = currentRun.openings.find(item => item.id === openingId);
-        if (!opening || opening.completed >= opening.total || pauseRequested) break;
-        currentRun.currentOpeningId = opening.id;
-        const gameNumber = opening.completed + 1;
-        const seed = seedFromText(currentRun.seed + '|' + opening.id + '|' + gameNumber);
-        const fastMode = currentRun.speedMode === 'max' || currentRun.speedMode === 'turbo';
-        if (!fastMode || gameNumber === 1 || gameNumber % 10 === 0 || gameNumber === opening.total) {
-          setStatus('Simulation läuft', opening.name + ' · Partie ' + gameNumber + ' von ' + opening.total, 'working');
-        }
-
-        const gameResult = await playGame(opening, gameNumber, currentRun.elo, seed, currentRun.speedMode || 'live');
-        const nextRun = cloneRun(currentRun);
-        const nextOpening = nextRun.openings.find(item => item.id === opening.id);
-        nextOpening.completed += 1;
-        if (gameResult.outcome === 'whiteWins') nextOpening.whiteWins += 1;
-        else if (gameResult.outcome === 'blackWins') nextOpening.blackWins += 1;
-        else if (gameResult.outcome === 'draws') nextOpening.draws += 1;
-        else nextOpening.capped += 1;
-        nextRun.currentOpeningId = opening.id;
-        nextRun.totalDurationMs = (nextRun.totalDurationMs || 0) + gameResult.durationMs;
-        nextRun.averageGameDurationMs = nextRun.totalDurationMs / totalCompleted(nextRun);
-        nextRun.updatedAt = new Date().toISOString();
-
-        const game = {
-          id: nextRun.id + ':' + opening.id + ':' + gameNumber,
-          runId: nextRun.id,
-          openingId: opening.id,
-          openingName: opening.name,
-          gameNumber,
-          elo: nextRun.elo,
-          chessComRapidElo: nextRun.chessComRapidElo,
-          maiaElo: nextRun.elo,
-          model: nextRun.model,
-          modelSha256: nextRun.modelSha256,
-          sampling: nextRun.sampling,
-          useHistory: nextRun.useHistory,
-          ...gameResult
-        };
-
-        await commitCompletedGame(nextRun, game);
-        currentGames.push(game);
-        currentRun = nextRun;
-        // Keep durable per-game IndexedDB commits, but batch expensive dashboard
-        // DOM work in Turbo/Turbo+ so large Android runs spend more time in Maia.
-        const refreshUi = !fastMode || gameNumber === 1 || gameNumber % 10 === 0 ||
-          nextOpening.completed === nextOpening.total;
-        if (refreshUi) renderRun();
-        if (refreshUi) renderArchiveViewer();
-        // playGame already rendered the final board and Maia WDL evaluation.
+      const opening = currentRun.openings.find(item => item.id === openingId);
+      if (!opening || pauseRequested || opening.completed >= opening.total) {
         if (pauseRequested) break;
+        continue;
       }
+
+      // Use persisted game numbers, not only the count: after an interrupted run,
+      // parallel games may have finished out of order.
+      const completedNumbers = new Set(
+        currentGames.filter(game => game.openingId === openingId).map(game => game.gameNumber)
+      );
+      let nextCandidate = 1;
+      const inFlightNumbers = new Set();
+      let poolError = null;
+      const reserveGameNumber = () => {
+        while (nextCandidate <= opening.total) {
+          const candidate = nextCandidate++;
+          if (completedNumbers.has(candidate) || inFlightNumbers.has(candidate)) continue;
+          inFlightNumbers.add(candidate);
+          return candidate;
+        }
+        return null;
+      };
+
+      const workerLoop = async () => {
+        while (!pauseRequested && !poolError) {
+          const gameNumber = reserveGameNumber();
+          if (gameNumber === null) return;
+          activeGameCount += 1;
+          setStatus(
+            'Simulation läuft',
+            opening.name + ' · ' + activeGameCount + ' von ' + parallelGames + ' parallele Partien aktiv',
+            'working'
+          );
+
+          try {
+            const seed = seedFromText(currentRun.seed + '|' + opening.id + '|' + gameNumber);
+            // Parallel mode suppresses the shared live board and artificial UI delays.
+            // Every finished game is still stored and available in the archive.
+            const gameSpeed = parallelGames > 1 ? 'max' : (currentRun.speedMode || 'live');
+            const gameResult = await playGame(opening, gameNumber, currentRun.elo, seed, gameSpeed);
+            await persistCompletedGame(opening, gameNumber, gameResult);
+            completedNumbers.add(gameNumber);
+          } catch (error) {
+            poolError ||= error;
+            pauseRequested = true;
+          } finally {
+            inFlightNumbers.delete(gameNumber);
+            activeGameCount = Math.max(0, activeGameCount - 1);
+          }
+        }
+      };
+
+      const remaining = opening.total - completedNumbers.size;
+      const laneCount = Math.min(parallelGames, Math.max(0, remaining));
+      await Promise.all(Array.from({ length: laneCount }, () => workerLoop()));
+      if (poolError) throw poolError;
       if (pauseRequested) break;
     }
 
@@ -647,7 +723,7 @@ async function executeRun() {
     if (currentRun.status === 'completed') {
       setStatus('Simulation abgeschlossen', totalCompleted(currentRun) + ' von ' + totalTarget(currentRun) + ' Partien wurden gespeichert.', 'success');
     } else {
-      setStatus('Pause', 'Die laufende Partie wurde beendet und gespeichert. Du kannst später fortsetzen.', 'neutral');
+      setStatus('Pause', 'Alle bereits gestarteten Partien wurden beendet und gespeichert. Du kannst später fortsetzen.', 'neutral');
     }
   } catch (error) {
     currentRun.status = 'error';
@@ -657,11 +733,11 @@ async function executeRun() {
   } finally {
     running = false;
     pauseRequested = false;
+    activeGameCount = 0;
     await releaseWakeLock();
     renderRun();
   }
 }
-
 async function loadLatestRun() {
   const runs = await getAll('runs');
   runs.sort((a, b) => String(b.updatedAt || b.createdAt).localeCompare(String(a.updatedAt || a.createdAt)));
@@ -679,6 +755,7 @@ async function loadLatestRun() {
   }
   currentGames = await getGamesForRun(currentRun.id);
   currentGames.sort((a, b) => a.openingId.localeCompare(b.openingId) || a.gameNumber - b.gameNumber);
+  currentRun.parallelGames = Math.max(1, Math.min(4, currentRun.parallelGames || recommendParallelGames()));
   const selectedIds = new Set(currentRun.openings.map(item => item.id));
   $('#opening-picker').querySelectorAll('input[type="checkbox"]').forEach(input => {
     input.checked = selectedIds.has(input.value);
@@ -977,6 +1054,7 @@ window.addEventListener('beforeunload', event => {
 async function initialize() {
   try {
     renderOpeningsPicker();
+    $('#parallel-info').textContent = 'Automatik: bis zu ' + recommendParallelGames() + ' parallele Partien auf diesem Gerät. Eine gemeinsame Maia-Modellkopie hält den Speicherbedarf niedrig.';
     db = await openDatabase();
     await loadLatestRun();
   } catch (error) {
