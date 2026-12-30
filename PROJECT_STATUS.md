@@ -1,15 +1,28 @@
 # Status
 
-- [x] Eigenständige responsive Website-Oberfläche
-- [x] Modulare Navigation und getrennte Feature-Dateien
-- [x] Spielkonfiguration mit lokaler Speicherung
-- [x] Eingebaute und eigene Eröffnungs-Vorlagen
-- [x] Keine irreführende Fake-KI
-- [x] Upstream-Browser-Engine und benötigte Schnittstellen geprüft
-- [x] Technischen Integrationsweg dokumentiert (`ENGINE_INTEGRATION.md`)
-- [ ] Vollständigen Mobile-Maia-Browser-Build samt Abhängigkeiten übernehmen
-- [ ] Engine-Adapter für Maia-5M in dieses Projekt integrieren
-- [ ] Eigene Eröffnungen als geprüfte FEN/PGN-Startpositionen ins Spiel übergeben
-- [ ] Browser-Tests auf dem Android-Gerät
+## Implemented in `integration/maia5m-browser`
 
-Hinweis: Dieses Paket ist weiterhin ein Frontend-Starter und noch keine vollständige spielbare Maia-Integration. Die eigentliche Engine ist noch nicht eingebunden.
+- [x] Independent responsive website and mobile navigation
+- [x] Setup flow with side selection, Maia Elo (600–2600), and opening selection
+- [x] Custom openings are checked with a real chess rules library before saving
+- [x] Interactive 8×8 board with legal moves, checkmate/draw detection, move list, and undo
+- [x] Maia-3 5M FEN/history encoder and 4,352-entry move-policy mapping
+- [x] Legal-only policy sampling using the Maia move scores
+- [x] Web Worker + ONNX Runtime Web/WASM inference adapter
+- [x] Pinned model/runtime assets with SHA-256 verification and browser cache
+- [x] Local save/load/delete of games in the browser
+- [x] Attribution and third-party license notices
+- [x] Node test definitions and CI workflow added
+
+## Still to verify / improve
+
+- [ ] Run the automated tests and fix any failures
+- [ ] Load the actual model and make a real Maia move in a browser
+- [ ] Test first download, cache reuse, and memory use on Android
+- [ ] Test every bundled opening and custom opening end-to-end
+- [ ] Verify save/load and continue-from-save on mobile
+- [ ] Add promotion choice UI (current default is queen)
+- [ ] Add a move clock; the selected time-control UI is not yet a running clock
+- [ ] Merge/deploy the development branch after browser testing
+
+**Important:** The engine adapter and game flow are now implemented in source, but this branch has not yet been run in the user's Android browser. A successful real-world Maia inference is not claimed until that test passes.
