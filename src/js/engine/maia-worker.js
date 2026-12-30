@@ -6,6 +6,7 @@ import { encodeHistory, sha256 } from './maia-core.js';
 let session = null;
 let ort = null;
 let initialization = null;
+let predictionQueue = Promise.resolve();
 const downloadProgress = new Map();
 const downloadTotal = MAIA_CONFIG.model.bytes + MAIA_CONFIG.runtime.wasm.bytes;
 
@@ -194,6 +195,14 @@ async function predict(id, args) {
   }
 }
 
+function enqueuePrediction(id, args) {
+  // One shared session and one active inference at a time keep WASM memory stable.
+  // Game coroutines may queue requests concurrently; predictions are drained in order.
+  const task = predictionQueue.then(() => predict(id, args));
+  predictionQueue = task.catch(() => {});
+  return task;
+}
+
 self.onmessage = ({ data }) => {
   if (data?.type === 'init') {
     if (!initialization) {
@@ -208,7 +217,7 @@ self.onmessage = ({ data }) => {
 
   if (data?.type === 'predict') {
     Promise.resolve(initialization)
-      .then(() => predict(data.id, data.args))
+      .then(() => enqueuePrediction(data.id, data.args))
       .catch(error => self.postMessage({
         type: 'error',
         id: data.id,
