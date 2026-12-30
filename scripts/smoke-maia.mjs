@@ -49,11 +49,11 @@ const session = await ort.InferenceSession.create(model, {
   enableMemPattern: false
 });
 
-async function infer(fens, useHistory, elo) {
+async function infer(fens, useHistory, elo, opponentElo = elo) {
   const feeds = {
     tokens: new ort.Tensor('float32', encodeHistory(fens, useHistory), [1, 64, 97]),
     self_elo: new ort.Tensor('int64', new BigInt64Array([BigInt(elo)]), [1]),
-    opponent_elo: new ort.Tensor('int64', new BigInt64Array([BigInt(elo)]), [1])
+    opponent_elo: new ort.Tensor('int64', new BigInt64Array([BigInt(opponentElo)]), [1])
   };
   let outputs;
   try {
@@ -111,6 +111,31 @@ try {
   assert.equal(start.values.length, 3);
   assert.ok([...start.policy, ...start.values].every(Number.isFinite));
   console.log('PASS: startup-position inference returned 4,352 finite move logits and 3 finite value logits.');
+
+  console.log('Checking that Elo conditioning changes Maia policy outputs…');
+  const startFen = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+  const eloPolicies = new Map();
+  for (const rating of [600, 1200, 2400]) {
+    const result = await infer([startFen], false, rating);
+    eloPolicies.set(rating, result.policy);
+  }
+  const maxDifference = (a, b) => {
+    let maximum = 0;
+    for (let i = 0; i < a.length; i++) maximum = Math.max(maximum, Math.abs(a[i] - b[i]));
+    return maximum;
+  };
+  const diff6001200 = maxDifference(eloPolicies.get(600), eloPolicies.get(1200));
+  const diff12002400 = maxDifference(eloPolicies.get(1200), eloPolicies.get(2400));
+  assert.ok(diff6001200 > 1e-5, `600 and 1200 Elo produced indistinguishable policies (max diff ${diff6001200})`);
+  assert.ok(diff12002400 > 1e-5, `1200 and 2400 Elo produced indistinguishable policies (max diff ${diff12002400})`);
+  console.log(`PASS: Elo changes Maia policy outputs (max differences: 600↔1200 ${diff6001200.toFixed(5)}, 1200↔2400 ${diff12002400.toFixed(5)}).`);
+
+  console.log('Checking that opponent Elo is also a real model input…');
+  const opponentLow = await infer([startFen], false, 1200, 600);
+  const opponentHigh = await infer([startFen], false, 1200, 2400);
+  const opponentDifference = maxDifference(opponentLow.policy, opponentHigh.policy);
+  assert.ok(opponentDifference > 1e-5, `Changing opponent Elo did not change policy (max diff ${opponentDifference})`);
+  console.log(`PASS: opponent Elo changes Maia policy outputs (max difference ${opponentDifference.toFixed(5)}).`);
 } finally {
   await session.release?.();
 }
