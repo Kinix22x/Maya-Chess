@@ -1,50 +1,61 @@
-# Maia-5M Browser-Integration
+# Maia-3 5M Browser Integration
 
-## Ziel
+## Model identity
 
-Die bestehende Maia-Chess-Oberfläche bleibt der Einstiegspunkt. Die Engine soll auf derselben veröffentlichten Website laufen und lokal im Browser rechnen. Es darf keinen Ersatz-Bot und keine Weiterleitung zu einer fremden Spielseite geben.
+The selected model is **Maia-3 5M**, meaning the historical Maia-3 export with approximately five million parameters. It is not a separate "Maia-5" generation and is not the 79M model bundled by the current Android app.
 
-## Verifizierte technische Grundlage
+Pinned model source:
 
-Das öffentliche Projekt [Dash1971/mobilemaia.org](https://github.com/Dash1971/mobilemaia.org) enthält bereits eine Browser-Ausgabe der Mobile-Maia-App. Die Browser-Seite lädt die App in einem iframe; die eigentliche App verwendet einen nativen JavaScript-Bridge-Einstieg.
+- Repository: https://github.com/Dash1971/maia-chess-android
+- Commit: `4e80de9402f6d1944d6582d7a6ab09b8b33fe223`
+- File: `assets/models/maia3-5m.onnx`
+- Size: 21,346,652 bytes
+- SHA-256: `ddae2aa893b5ca7ec94d24178871f1c337d09fd72ff38abe8d76b8ecf08cb942`
 
-Relevante Upstream-Dateien (Stand der geprüften Quelle):
+## Implemented adapter
 
-- `site/play/index.html` und `site/play/host.mjs`: Browser-Host und App-iframe.
-- `site/play/native/platform-entry.mjs`: Bridge-Erweiterung für die Browser-App.
-- `site/play/native/maia-client.mjs`: Worker-Lifecycle, Download-/Inference-Timeouts und Maia-Aufrufe.
-- `site/play/native/maia-worker.mjs`: echte lokale 5M-Inferenz über ONNX Runtime Web/WASM.
-- `site/play/native/ort-5m-256m.mjs`: begrenzter Runtime-Loader für das 5M-Modell.
-- `site/play/native/runtime-route.mjs`: Browser-Kompatibilitätsrouting.
-- Zusätzlich benötigt werden die referenzierten App-Build-Dateien, Inference-Module, Modell-/Runtime-Assets, Worker-Dateien und Lizenzhinweise. Einzelne Worker-Dateien allein reichen ausdrücklich nicht.
+The app now has its own game screen and local engine adapter:
 
-## Engine-Schnittstelle
+- `src/js/engine/maia-config.js`: pinned model and ONNX Runtime asset descriptors.
+- `src/js/engine/maia-core.js`: FEN/history tensor encoding, Maia 4,352-index move mapping, and legal-only sampling.
+- `src/js/engine/maia-worker.js`: model/runtime download, SHA-256 verification, ONNX session creation, and inference.
+- `src/js/engine/maia-client.js`: worker lifecycle and main-thread timeouts.
+- `src/js/engine/ort-5m-256m.mjs`: upstream memory-bounded ONNX Runtime Web loader.
+- `src/js/engine/vendor/`: pinned ONNX Runtime Web module and required notices.
+- `src/js/features/game.js`: board, user input, Maia turn, move list, and local saves.
 
-Der geprüfte Worker erwartet für eine Vorhersage unter anderem:
+The engine worker expects the 5M model's exact input tensors:
 
-- `tokens`: Float32Array mit Form `[1, 64, 97]`
-- `self_elo`: int64
-- `opponent_elo`: int64
+- `tokens`: Float32Array, shape `[1, 64, 97]`
+- `self_elo`: int64, shape `[1]`
+- `opponent_elo`: int64, shape `[1]`
 
-Er liefert Policy- und Value-Ausgaben. Die Policy hat 4352 Werte; die Value-Ausgabe 3 Werte. Die Engine-Integration muss daher auch die zum Modell passende Positions-/Zugkodierung und die Auswahl legaler Züge übernehmen. Nur eine Elo-Auswahl an ein beliebiges Schachbrett zu übergeben wäre keine vollständige Maia-Integration.
+The model returns `move_logits` with 4,352 entries and `value_logits` with 3 entries. The move selector maps chess.js legal moves into the Maia vocabulary and samples only among those legal moves. The selected Elo is passed to both Elo inputs, matching the upstream Mobile Maia live-play implementation.
 
-## Geplanter Integrationsweg
+## Runtime and caching
 
-1. Den benötigten Browser-Build und alle transitiven Laufzeitdateien aus dem Upstream-Projekt reproduzierbar übernehmen. Keine handverlesene Teilkopie, bei der Imports oder Assets fehlen.
-2. Lizenzdateien, Copyright-Vermerke und erforderliche NOTICE-Dateien mit übernehmen. Das Upstream-Webprojekt kennzeichnet die betreffenden Dateien als AGPL-3.0-only; weitere Bestandteile können eigene Lizenzhinweise haben.
-3. Eine lokale Engine-Adapter-Schicht in Maia-Chess bauen. Sie kapselt Initialisierung, Worker, Modell-Download, Elo-Konfiguration, Vorhersage und Freigabe.
-4. Die vorhandene Spielkonfiguration mit der Adapter-Schicht verbinden. Die gewählte Eröffnung muss als gültige Startposition/Zugfolge an die Spieloberfläche übergeben werden.
-5. Brett und Spielregeln mit einer geprüften Schachbibliothek verbinden; Maia darf nur legale Züge spielen.
-6. Erst danach Android-Browser-Tests durchführen: erster Modell-Download, erneuter Start aus Cache, Weiß/Schwarz, Elo-Änderung, eigene Eröffnung, Neustart und Abbruch während der Initialisierung.
+ONNX Runtime Web 1.31.1 is pinned. The worker downloads the ONNX model and the corresponding WASM binary, checks exact byte lengths and SHA-256 hashes, and caches verified downloads using the Cache API. The 5M-specific loader limits WebAssembly memory to 256 MiB.
 
-## Bewusste Grenzen
+A first load downloads approximately 36 MB in total. The page must be served from HTTPS or localhost; opening `game.html` directly as a `file://` URL will not work because module workers and WASM are required.
 
-- Der aktuelle Stand dieses Repositories ist ein Frontend-Starter, noch keine spielbare Maia-Integration.
-- Der Upstream-Worker allein ist kein vollständiger Engine-Adapter. Insbesondere fehlen in diesem Repository aktuell Modell-Assets, Tokenizer/Encoder, Inference-Core und die originale App-Bridge.
-- Ein fremder iframe wäre keine gleichwertige Integration: Die eigene Oberfläche hätte damit keine verlässliche Kontrolle über Spielposition, Züge und Engine-Einstellungen.
+## Chess rules
 
-## Referenzen
+The board and game rules use chess.js 1.4.0. It generates and validates all legal moves, including castling, en passant, and promotions. Maia never supplies an unchecked arbitrary move; the selector only scores moves generated by chess.js.
 
-- Upstream: https://github.com/Dash1971/mobilemaia.org
-- Browser-Demo: https://mobilemaia.org/play/
-- Eigene Website: https://github.com/Kinix22x/Maya-Chess
+## Tests and verification
+
+Run the pure adapter tests with:
+
+```bash
+npm test
+```
+
+The development branch still requires actual browser validation, especially on Android: model download, cache hit, successful inference, legal move application, custom openings, save/load, and memory stability.
+
+## Upstream references
+
+- Browser inference implementation: https://github.com/Dash1971/mobilemaia.org
+- Android Maia implementation: https://github.com/Dash1971/maia-chess-android
+- Chess rules library: https://github.com/jhlywa/chess.js
+
+See `LICENSE` and `THIRD_PARTY_NOTICES.md` for notices.
