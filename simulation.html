@@ -36,6 +36,10 @@
       <section class="panel setup-panel">
         <div class="panel-heading"><span class="step-index">01</span><div><h3>Pilotlauf konfigurieren</h3><p>Standardmäßig sind Italienisch, Spanisch und Schottisch mit jeweils 100 Partien auf 1200 Elo ausgewählt. Du kannst die Partienzahl und das Anzeigetempo selbst festlegen.</p></div></div>
         <div id="opening-picker" class="opening-picker" aria-label="Eröffnungen auswählen"></div>
+        <div class="opening-selection-actions">
+          <button class="button secondary" id="select-all-openings" type="button">Alle Eröffnungen auswählen</button>
+          <button class="button secondary" id="select-default-openings" type="button">Standardauswahl</button>
+        </div>
         <div class="simulation-config">
           <label><span class="field-label">MAIA-ELO FÜR BEIDE SEITEN</span><select id="simulation-elo" class="select-field"></select></label>
           <label><span class="field-label">PARTIEN JE ERÖFFNUNG</span><input id="games-per-opening" class="text-field" type="number" min="1" max="1000000" step="1" value="100"><small class="field-hint">Eigene Zahl von 1 bis 1.000.000 je Eröffnung.</small></label>
@@ -83,7 +87,17 @@
         <div class="section-heading"><div><div class="eyebrow">LIVE-PARTIE</div><h2 id="current-opening">Noch keine Partie</h2></div><span class="state-chip" id="current-game-number">—</span></div>
         <div class="live-layout">
           <div class="live-board-column">
-            <div class="live-board-frame"><div id="live-board" class="simulation-board" aria-label="Aktuelle Simulationspartie"></div></div>
+            <div class="live-board-with-eval">
+              <div class="evaluation-column" aria-label="Maia-Bewertung">
+                <div class="evaluation-bar" role="img" aria-label="Maia-WDL-Bewertung">
+                  <div id="eval-black" class="evaluation-black"></div>
+                  <div id="eval-white" class="evaluation-white"></div>
+                </div>
+                <div class="evaluation-labels"><span>Schwarz</span><strong id="eval-white-score">—</strong><span>Weiß</span></div>
+              </div>
+              <div class="live-board-frame"><div id="live-board" class="simulation-board" aria-label="Aktuelle Simulationspartie"></div></div>
+            </div>
+            <div class="evaluation-caption" id="evaluation-caption">Maia-WDL wird nach der ersten Modellbewertung angezeigt. Kein Stockfish-Centipawnwert.</div>
             <div class="live-board-meta"><strong id="current-turn">Wartet auf die nächste Partie</strong><span id="current-ply">0 Halbzüge</span></div>
           </div>
           <div class="live-moves-panel"><div class="eyebrow">ZUGLISTE</div><div id="live-moves" class="live-moves"><p class="empty-state">Noch keine Züge.</p></div></div>
