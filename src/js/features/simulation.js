@@ -464,7 +464,12 @@ async function playGame(opening, gameNumber, elo, seed, speedMode = 'live') {
         elo,
         useHistory: false
       });
-      latestEvaluation = maiaWdlForWhite(prediction.values, chess.turn());
+      // Turbo+ is a throughput mode: skip UI-only WDL conversion on every ply.
+      // The model's move policy and sampling remain exactly unchanged.
+      const nextPly = chess.history().length + 1;
+      if (speedMode === 'live' || (speedMode === 'turbo' && nextPly % 8 === 0)) {
+        latestEvaluation = maiaWdlForWhite(prediction.values, chess.turn());
+      }
       const move = chooseMaiaMove(chess, prediction.policy, {
         ...MAIA_CONFIG.sampling,
         random
@@ -520,7 +525,9 @@ async function playGame(opening, gameNumber, elo, seed, speedMode = 'live') {
 }
 
 function cloneRun(run) {
-  return JSON.parse(JSON.stringify(run));
+  // Runs contain only plain data; a shallow copy plus copied opening rows avoids
+  // serializing the full run after every completed game.
+  return { ...run, openings: run.openings.map(opening => ({ ...opening })) };
 }
 
 async function obtainEngine() {
@@ -615,7 +622,11 @@ async function executeRun() {
         currentGames.push(game);
         currentRun = nextRun;
         renderRun();
-        renderArchiveViewer();
+        // Rebuilding the full archive list after every game becomes quadratic for
+        // large runs. Refresh periodically and at opening boundaries instead.
+        if (gameNumber === 1 || gameNumber % 10 === 0 || nextOpening.completed === nextOpening.total) {
+          renderArchiveViewer();
+        }
         // playGame already rendered the final board and Maia WDL evaluation.
         if (pauseRequested) break;
       }
