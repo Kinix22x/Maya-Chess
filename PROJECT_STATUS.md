@@ -5,9 +5,11 @@
 - [x] Spielkonfiguration mit lokaler Speicherung
 - [x] Eingebaute und eigene Eröffnungs-Vorlagen
 - [x] Keine irreführende Fake-KI
-- [ ] Mobile-Maia-Quellcode in das Projekt forken/übernehmen
-- [ ] Echter Maia-5M-Browser-Build unter eigener Domain
+- [x] Upstream-Browser-Engine und benötigte Schnittstellen geprüft
+- [x] Technischen Integrationsweg dokumentiert (`ENGINE_INTEGRATION.md`)
+- [ ] Vollständigen Mobile-Maia-Browser-Build samt Abhängigkeiten übernehmen
+- [ ] Engine-Adapter für Maia-5M in dieses Projekt integrieren
 - [ ] Eigene Eröffnungen als geprüfte FEN/PGN-Startpositionen ins Spiel übergeben
 - [ ] Browser-Tests auf dem Android-Gerät
 
-Hinweis: Dieses Paket ist ein Frontend-Starter, noch keine vollständige spielbare Maia-Integration.
+Hinweis: Dieses Paket ist weiterhin ein Frontend-Starter und noch keine vollständige spielbare Maia-Integration. Die eigentliche Engine ist noch nicht eingebunden.
