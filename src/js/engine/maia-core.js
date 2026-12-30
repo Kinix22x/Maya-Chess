@@ -10,7 +10,7 @@
  * the current board is repeated eight times, matching the released default.
  */
 function writeFenFrames(tokens, fen, frames) {
-  const fields = String(fen).trim().split(/\\s+/);
+  const fields = String(fen).trim().split(/\s+/);
   const placement = fields[0];
   const side = fields[1];
   if (!placement || (side !== 'w' && side !== 'b')) {
