@@ -782,7 +782,9 @@ function renderArchivePosition() {
   renderLiveMoves(chess, '#archive-moves');
   $('#archive-position').textContent = archiveView.label + ' · Zug ' + archiveView.index + ' / ' + moves.length;
   $('#archive-prev').disabled = archiveView.index <= 0;
+  $('#archive-start').disabled = archiveView.index <= 0;
   $('#archive-next').disabled = archiveView.index >= moves.length;
+  $('#archive-end').disabled = archiveView.index >= moves.length;
 }
 
 function showArchivedGame(game) {
@@ -886,6 +888,9 @@ $('#start-simulation').addEventListener('click', async () => {
   }
   currentRun = makeRun(openings, elo, gamesPerOpening, $('#simulation-speed').value);
   currentGames = [];
+  archiveView = null;
+  archiveOpeningId = '';
+  renderArchiveViewer();
   await saveRun(currentRun);
   renderRun();
   await executeRun();
