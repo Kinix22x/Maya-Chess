@@ -1,0 +1,38 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { encodeHistory, mirrorUciMove, maiaMoveIndex } from '../src/js/engine/maia-core.js';
+
+const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+const BLACK_TO_MOVE = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 1';
+
+test('Maia encoder returns the expected 64 x 97 float tensor', () => {
+  const tokens = encodeHistory([START]);
+  assert.equal(tokens.length, 64 * 97);
+  assert.equal(tokens[3], 1); // White rook on a1.
+  assert.equal(tokens[56 * 97 + 9], 1); // Black rook on a8.
+  assert.equal(tokens[96], 0); // Reserved channel stays zero.
+});
+
+test('black-to-move encoding rotates ranks and swaps piece ownership channels', () => {
+  const tokens = encodeHistory([BLACK_TO_MOVE]);
+  assert.equal(tokens[3], 1); // Black rook on a8 becomes own rook at oriented a1.
+  assert.equal(tokens[56 * 97 + 9], 1); // White rook on a1 becomes opponent rook.
+});
+
+test('history mode pads to eight frames and uses the latest eight', () => {
+  const tokens = encodeHistory([START, BLACK_TO_MOVE], true);
+  assert.equal(tokens.length, 64 * 97);
+  assert.equal(tokens[3], 1);
+  assert.equal(tokens[64 * 97 + 3], 1);
+});
+
+test('Maia move vocabulary indexes match upstream reference values', () => {
+  assert.equal(maiaMoveIndex('e7e5', true), 796);
+  assert.equal(maiaMoveIndex('a7a8q', false), 4096);
+  assert.equal(maiaMoveIndex('h7h8n', false), 4351);
+  assert.equal(mirrorUciMove('e7e5'), 'e2e4');
+});
+
+test('move mapping rejects malformed UCI notation', () => {
+  assert.throws(() => maiaMoveIndex('e2e9'));
+});
