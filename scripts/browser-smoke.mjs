@@ -147,6 +147,7 @@ try {
   console.log('Running a one-game real Maia opening-simulation smoke test…');
   await page.goto(`${baseUrl}/simulation.html`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => document.querySelectorAll('#opening-picker input').length >= 9);
+  await page.waitForFunction(() => document.querySelector('#simulation-status')?.textContent.trim() === 'Bereit');
   await page.locator('#opening-picker input').evaluateAll(inputs => {
     inputs.forEach(input => { input.checked = input.value === 'italian'; });
   });
