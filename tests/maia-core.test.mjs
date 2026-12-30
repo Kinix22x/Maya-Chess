@@ -109,3 +109,21 @@ test('Maia FEN encoder matches upstream 5M current-position golden fixture SHA-2
   const tokens = encodeHistory(GOLDEN_HISTORY, false);
   assert.equal(tensorHash(tokens), 'bb8e6645cead270e850b15b36847bb772970426d6cae36c4c26e2befcf3346db');
 });
+
+
+test('Maia WDL logits are converted from side-to-move to White perspective', async () => {
+  const { maiaWdlForWhite } = await import('../src/js/engine/maia-core.js');
+  const whiteToMove = maiaWdlForWhite([0, 0, 4], 'w');
+  assert.ok(whiteToMove.win > 0.96);
+  assert.ok(whiteToMove.whiteScore > 0.96);
+  const blackToMove = maiaWdlForWhite([0, 0, 4], 'b');
+  assert.ok(blackToMove.loss > 0.96);
+  assert.ok(blackToMove.whiteScore < 0.04);
+});
+
+test('Maia WDL conversion rejects invalid values and turns', async () => {
+  const { maiaWdlForWhite } = await import('../src/js/engine/maia-core.js');
+  assert.throws(() => maiaWdlForWhite([1, 2], 'w'));
+  assert.throws(() => maiaWdlForWhite([1, NaN, 2], 'w'));
+  assert.throws(() => maiaWdlForWhite([1, 2, 3], 'x'));
+});
