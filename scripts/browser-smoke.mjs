@@ -92,8 +92,46 @@ try {
   );
   assert.deepEqual(blockedAssetRequests, [], 'Cached model and WASM should avoid network requests on reload');
 
+  console.log('Checking built-in and custom opening workflows…');
+  await page.goto(`${baseUrl}/openings.html`, { waitUntil: 'domcontentloaded' });
+  assert.equal(await page.locator('.opening-entry').count(), 9, 'Nine built-in openings should be listed');
+
+  await page.locator('#opening-name').fill('Browser test opening');
+  await page.locator('#opening-pgn').fill('1. d4 d5 2. Bf4 Nf6 3. e3');
+  await page.locator('#add-opening-form button[type="submit"]').click();
+  assert.equal(await page.locator('.opening-entry').count(), 10, 'A valid custom opening should be added');
+
+  await page.locator('#opening-name').fill('Invalid opening');
+  await page.locator('#opening-pgn').fill('1. e4 e5 2. Kxh1');
+  await page.locator('#add-opening-form button[type="submit"]').click();
+  assert.match(await page.locator('#form-message').innerText(), /nicht gültig/i);
+  assert.equal(await page.locator('.opening-entry').count(), 10, 'An illegal opening must not be stored');
+
+  const customOpening = await page.evaluate(() => {
+    const items = JSON.parse(localStorage.getItem('maiaChess.openings.v1') || '[]');
+    return items.find(item => item.name === 'Browser test opening');
+  });
+  assert.ok(customOpening, 'The valid custom opening should persist locally');
+
+  console.log('Starting a new game from the saved custom opening as Black…');
+  await page.goto(`${baseUrl}/setup.html`, { waitUntil: 'domcontentloaded' });
+  const openingValues = await page.locator('#opening-select option').evaluateAll(options => options.map(option => option.value));
+  assert.equal(openingValues.length, 10, 'Setup should show nine built-ins plus the custom opening');
+  assert.equal(new Set(openingValues).size, openingValues.length, 'Opening option values should be unique');
+  await page.locator('input[name="side"][value="black"]').check();
+  await page.locator('#opening-select').selectOption(customOpening.id);
+  await page.locator('#setup-form button[type="submit"]').click();
+  await page.waitForURL('**/game.html');
+
+  await page.waitForFunction(
+    () => document.querySelector('#engine-state')?.textContent.trim() === 'BEREIT',
+    undefined,
+    { timeout: 60000 }
+  );
+  assert.equal(await page.locator('#move-count').innerText(), '5 HALBZÜGE');
+  assert.equal(await page.locator('#turn-status').innerText(), 'Du bist am Zug.');
   assert.deepEqual(pageErrors, [], `Browser runtime errors: ${pageErrors.join('; ')}`);
-  console.log('PASS: mobile Chromium downloaded and cached Maia, played a legal reply, saved/reloaded the game, undid the turn, and reused cached assets.');
+  console.log('PASS: mobile Chromium verified built-in openings, valid custom PGN saving, invalid PGN rejection, custom-position startup, Maia play, saves, undo, and cache reuse.');
 } finally {
   await browser.close();
 }
