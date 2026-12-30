@@ -10,14 +10,16 @@ try {
     deviceScaleFactor: 1
   });
   await context.addInitScript(() => {
-    localStorage.setItem('maiaChess.setup.v1', JSON.stringify({
-      side: 'white',
-      elo: 1200,
-      opening: 'standard',
-      openingName: 'Standard',
-      openingMoves: '',
-      time: 'unlimited'
-    }));
+    if (!localStorage.getItem('maiaChess.setup.v1')) {
+      localStorage.setItem('maiaChess.setup.v1', JSON.stringify({
+        side: 'white',
+        elo: 1200,
+        openingId: 'standard',
+        openingName: 'Standard',
+        openingMoves: '',
+        time: 'unlimited'
+      }));
+    }
   });
 
   const page = await context.newPage();
