@@ -27,3 +27,13 @@ jobs:
         run: npm test
       - name: Run actual Maia-3 5M ONNX inference
         run: npm run test:inference
+      - name: Install Chromium browser test dependencies
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Run mobile browser end-to-end test
+        run: |
+          python3 -m http.server 8000 --bind 127.0.0.1 > /tmp/maia-chess-http.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill $SERVER_PID' EXIT
+          node scripts/browser-smoke.mjs
