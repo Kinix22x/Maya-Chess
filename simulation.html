@@ -30,7 +30,7 @@
 
       <section class="page-intro">
         <h2>Welche Eröffnung punktet am besten?</h2>
-        <p>Maia-3 5M spielt gegen sich selbst. Schwarz antwortet von Anfang an frei. Weiß versucht die vorgegebenen weißen Eröffnungszüge weiterzuspielen, solange sie legal sind. Danach spielen beide Seiten vollständig mit Maia.</p>
+        <p>Maia-3 5M spielt gegen sich selbst. Die ausgewählte Chess.com-Rapid-Elo wird intern auf die Maia-Eingabeskala umgerechnet. Schwarz antwortet von Anfang an frei. Weiß versucht die vorgegebenen weißen Eröffnungszüge weiterzuspielen, solange sie legal sind. Danach spielen beide Seiten vollständig mit Maia.</p>
       </section>
 
       <section class="panel setup-panel">
@@ -41,9 +41,9 @@
           <button class="button secondary" id="select-default-openings" type="button">Standardauswahl</button>
         </div>
         <div class="simulation-config">
-          <label><span class="field-label">MAIA-ELO FÜR BEIDE SEITEN</span><select id="simulation-elo" class="select-field"></select></label>
+          <label><span class="field-label">CHESS.COM RAPID-ELO FÜR BEIDE SEITEN</span><select id="simulation-elo" class="select-field"></select></label>
           <label><span class="field-label">PARTIEN JE ERÖFFNUNG</span><input id="games-per-opening" class="text-field" type="number" min="1" max="1000000" step="1" value="100"><small class="field-hint">Eigene Zahl von 1 bis 1.000.000 je Eröffnung.</small></label>
-          <label><span class="field-label">SIMULATIONSTEMPO</span><select id="simulation-speed" class="select-field"><option value="live">Live – Brett und Züge anzeigen</option><option value="turbo">Turbo – Anzeige stark reduzieren</option><option value="max">Turbo+ – Brett erst nach Partie aktualisieren</option></select><small class="field-hint">Turbo ändert nicht Maia, Elo oder Sampling.</small></label>
+          <label><span class="field-label">SIMULATIONSTEMPO</span><select id="simulation-speed" class="select-field"><option value="live">Live – Brett und Züge anzeigen</option><option value="turbo">Turbo – Anzeige stark reduzieren</option><option value="max">Turbo+ – Brett erst nach Partie aktualisieren</option></select><small class="field-hint">Die Elo-Auswahl ist Chess.com Rapid (600–2200 in 200er-Schritten); intern verwendet Maia die vorläufig zugeordneten Werte von 1000 bis 2200. Turbo ändert nicht Maia, Elo oder Sampling.</small></label>
         </div>
         <div class="simulation-actions">
           <button class="button primary" id="start-simulation" type="button">Simulation starten</button>
@@ -137,7 +137,7 @@
           <li>Dieselbe Maia-3-5M-Modell-Datei für beide Farben; beide Seiten erhalten dieselbe ausgewählte Elo.</li>
           <li>Schwarz spielt immer frei mit Maia. Nur Weiß erhält die vorgegebene Folge seiner weißen Eröffnungszüge.</li>
           <li>Wenn ein vorgegebener weißer Zug nach einer abweichenden schwarzen Antwort illegal ist, endet die Vorgabe sofort. Ab dann spielt auch Weiß vollständig mit Maia.</li>
-          <li>Sampling: Temperatur 1,0 und Top-P 1,0; Maia-Züge werden aus den legalen Zügen nach den echten Modell-Logits gezogen.</li>
+          <li>Sampling: Temperatur 1,0 und Top-P 1,0; Maia-Züge werden aus den legalen Zügen nach den echten Modell-Logits gezogen. Die ausgewählte Chess.com-Rapid-Elo wird über eine vorläufige Zuordnung in die Maia-Eingabe umgerechnet.</li>
           <li>Die aktuelle Spielseite verwendet Maia ohne Positionshistorie. Diese Einstellung bleibt im gesamten Lauf unverändert.</li>
           <li>Die Live-Bewertungsleiste zeigt Maia-3s WDL-Ausgabe aus Sicht von Weiß (Sieg/Remis/Niederlage), nicht eine Stockfish-Suche oder Centipawn-Bewertung.</li>
         </ul>
