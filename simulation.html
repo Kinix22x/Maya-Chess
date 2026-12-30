@@ -34,11 +34,12 @@
       </section>
 
       <section class="panel setup-panel">
-        <div class="panel-heading"><span class="step-index">01</span><div><h3>Pilotlauf konfigurieren</h3><p>Standardmäßig sind Italienisch, Spanisch und Schottisch mit jeweils 100 Partien auf 1200 Elo ausgewählt.</p></div></div>
+        <div class="panel-heading"><span class="step-index">01</span><div><h3>Pilotlauf konfigurieren</h3><p>Standardmäßig sind Italienisch, Spanisch und Schottisch mit jeweils 100 Partien auf 1200 Elo ausgewählt. Du kannst die Partienzahl und das Anzeigetempo selbst festlegen.</p></div></div>
         <div id="opening-picker" class="opening-picker" aria-label="Eröffnungen auswählen"></div>
         <div class="simulation-config">
           <label><span class="field-label">MAIA-ELO FÜR BEIDE SEITEN</span><select id="simulation-elo" class="select-field"></select></label>
-          <label><span class="field-label">PARTIEN JE ERÖFFNUNG</span><input id="games-per-opening" class="text-field" type="number" min="1" max="1000" step="1" value="100"><small class="field-hint">Pilot-Limit: maximal 1.000 je Eröffnung und Lauf.</small></label>
+          <label><span class="field-label">PARTIEN JE ERÖFFNUNG</span><input id="games-per-opening" class="text-field" type="number" min="1" max="1000000" step="1" value="100"><small class="field-hint">Eigene Zahl von 1 bis 1.000.000 je Eröffnung.</small></label>
+          <label><span class="field-label">SIMULATIONSTEMPO</span><select id="simulation-speed" class="select-field"><option value="live">Live – Brett und Züge anzeigen</option><option value="turbo">Turbo – Anzeige reduzieren, schneller rechnen</option></select><small class="field-hint">Turbo ändert nicht Maia, Elo oder Sampling.</small></label>
         </div>
         <div class="simulation-actions">
           <button class="button primary" id="start-simulation" type="button">Simulation starten</button>
@@ -61,7 +62,7 @@
       </section>
 
       <section class="panel progress-panel">
-        <div class="section-heading"><div><div class="eyebrow">GESAMTFORTSCHRITT</div><h2>Simulation</h2></div><span class="state-chip">EINE PARTIE GLEICHZEITIG</span></div>
+        <div class="section-heading"><div><div class="eyebrow">GESAMTFORTSCHRITT</div><h2>Simulation</h2></div><span class="state-chip">EINE PARTIE GLEICHZEITIG · TURBO VERFÜGBAR</span></div>
         <div class="progress-track"><div id="progress-fill" class="progress-fill"></div></div>
         <p id="eta-label" class="field-hint eta-label">Restzeit wird nach der ersten Partie geschätzt.</p>
         <p id="capped-note" class="field-hint capped-note" hidden></p>
@@ -99,7 +100,7 @@
           <li>Sampling: Temperatur 1,0 und Top-P 1,0; Maia-Züge werden aus den legalen Zügen nach den echten Modell-Logits gezogen.</li>
           <li>Die aktuelle Spielseite verwendet Maia ohne Positionshistorie. Diese Einstellung bleibt im gesamten Lauf unverändert.</li>
         </ul>
-        <p class="field-hint">Wichtig: Dieser Browser-Pilot ist ein technischer Funktionstest, noch keine belastbare wissenschaftliche Rangliste. Auf Android läuft absichtlich nur eine Partie gleichzeitig; der Tab muss geöffnet bleiben. Für 10.000 bis 1.000.000 Partien je Gruppe brauchen wir später einen dauerhaften Server-Runner.</p>
+        <p class="field-hint">Wichtig: Dieser Browser-Pilot ist ein technischer Funktionstest, noch keine belastbare wissenschaftliche Rangliste. Turbo reduziert die Live-Anzeige und Wartepausen, verändert aber keine Maia-Berechnung. Auf Android läuft absichtlich nur eine Partie gleichzeitig; sehr große Läufe können den lokalen Speicher des Browsers überschreiten. Für Millionenpartien brauchen wir einen Server-Runner. Für 10.000 bis 1.000.000 Partien je Gruppe brauchen wir später einen dauerhaften Server-Runner.</p>
       </section>
 
       <footer class="footer">MAYA CHESS · MAIA-3 5M · ERGEBNISSE BLEIBEN LOKAL AUF DIESEM GERÄT</footer>

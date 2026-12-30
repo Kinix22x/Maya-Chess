@@ -123,7 +123,7 @@ function makeEmptyStats(total) {
   return { total, completed: 0, whiteWins: 0, draws: 0, blackWins: 0, capped: 0 };
 }
 
-function makeRun(openings, elo, gamesPerOpening) {
+function makeRun(openings, elo, gamesPerOpening, speedMode) {
   const now = new Date().toISOString();
   return {
     id: 'run-' + Date.now() + '-' + randomSeed().toString(16),
@@ -135,6 +135,7 @@ function makeRun(openings, elo, gamesPerOpening) {
     status: 'ready',
     elo,
     gamesPerOpening,
+    speedMode,
     model: MAIA_CONFIG.model.id,
     modelSha256: MAIA_CONFIG.model.sha256,
     sampling: { ...MAIA_CONFIG.sampling },
@@ -378,7 +379,7 @@ function resultForGame(chess, wasCapped) {
   return { result: '1/2-1/2', outcome: 'draws', termination: 'Remis oder regelbedingtes Partieende' };
 }
 
-async function playGame(opening, gameNumber, elo, seed) {
+async function playGame(opening, gameNumber, elo, seed, speedMode = 'live') {
   const startedAt = performance.now();
   const chess = new Chess();
   const script = openingWhiteMoves(opening);
@@ -386,7 +387,7 @@ async function playGame(opening, gameNumber, elo, seed) {
   let capped = false;
   const random = mulberry32(seed);
   renderCurrentGame(chess, opening.name, gameNumber, 'Startposition wird vorbereitet');
-  await new Promise(resolve => setTimeout(resolve, 30));
+  if (speedMode === 'live') await new Promise(resolve => setTimeout(resolve, 30));
 
   while (!chess.isGameOver()) {
     if (chess.history().length >= MAX_PLIES) {
@@ -409,7 +410,7 @@ async function playGame(opening, gameNumber, elo, seed) {
 
     if (!forcedWhiteMove) {
       const side = chess.turn() === 'w' ? 'Weiß' : 'Schwarz';
-      renderCurrentGame(chess, opening.name, gameNumber, 'Maia berechnet ' + side + ' …');
+      if (speedMode === 'live') renderCurrentGame(chess, opening.name, gameNumber, 'Maia berechnet ' + side + ' …');
       const prediction = await engine.predict({
         fenHistory: makeFenHistory(chess),
         elo,
@@ -427,13 +428,15 @@ async function playGame(opening, gameNumber, elo, seed) {
 
     const lastMove = chess.history().at(-1);
     const isScripted = forcedWhiteMove;
-    renderCurrentGame(
-      chess,
-      opening.name,
-      gameNumber,
-      isScripted ? 'Weiß: vorgegebener Eröffnungszug' : 'Maia: ' + (lastMove ? lastMove.san : 'Zug')
-    );
-    await new Promise(resolve => setTimeout(resolve, 25));
+    if (speedMode === 'live' || chess.history().length % 8 === 0) {
+      renderCurrentGame(
+        chess,
+        opening.name,
+        gameNumber,
+        isScripted ? 'Weiß: vorgegebener Eröffnungszug' : 'Maia: ' + (lastMove ? lastMove.san : 'Zug')
+      );
+    }
+    if (speedMode === 'live') await new Promise(resolve => setTimeout(resolve, 25));
   }
 
   const outcome = resultForGame(chess, capped);
@@ -523,7 +526,7 @@ async function executeRun() {
         const seed = seedFromText(currentRun.seed + '|' + opening.id + '|' + gameNumber);
         setStatus('Simulation läuft', opening.name + ' · Partie ' + gameNumber + ' von ' + opening.total, 'working');
 
-        const gameResult = await playGame(opening, gameNumber, currentRun.elo, seed);
+        const gameResult = await playGame(opening, gameNumber, currentRun.elo, seed, currentRun.speedMode || 'live');
         const nextRun = cloneRun(currentRun);
         const nextOpening = nextRun.openings.find(item => item.id === opening.id);
         nextOpening.completed += 1;
@@ -602,6 +605,7 @@ async function loadLatestRun() {
   });
   $('#simulation-elo').value = String(currentRun.elo);
   $('#games-per-opening').value = String(currentRun.gamesPerOpening);
+  $('#simulation-speed').value = currentRun.speedMode || 'live';
   if (currentRun.status === 'completed') {
     setStatus('Letzter Lauf abgeschlossen', totalCompleted(currentRun) + ' Partien sind auf diesem Gerät gespeichert.', 'success');
   } else {
@@ -658,11 +662,11 @@ $('#start-simulation').addEventListener('click', async () => {
     setStatus('Ungültige Elo', 'Wähle eine Elo-Stufe zwischen 600 und 2600.', 'error');
     return;
   }
-  if (!Number.isInteger(gamesPerOpening) || gamesPerOpening < 1 || gamesPerOpening > 1000) {
-    setStatus('Ungültige Partienzahl', 'Für diesen Browser-Pilot sind 1 bis 1.000 Partien pro Eröffnung möglich.', 'error');
+  if (!Number.isSafeInteger(gamesPerOpening) || gamesPerOpening < 1 || gamesPerOpening > 1000000) {
+    setStatus('Ungültige Partienzahl', 'Gib eine ganze Zahl zwischen 1 und 1.000.000 Partien pro Eröffnung ein.', 'error');
     return;
   }
-  currentRun = makeRun(openings, elo, gamesPerOpening);
+  currentRun = makeRun(openings, elo, gamesPerOpening, $('#simulation-speed').value);
   currentGames = [];
   await saveRun(currentRun);
   renderRun();
