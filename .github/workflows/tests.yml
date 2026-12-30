@@ -26,4 +26,4 @@ jobs:
       - name: Run engine adapter tests
         run: npm test
       - name: Run actual Maia-3 5M ONNX inference
-        run: node scripts/smoke-maia.mjs
+        run: npm run test:inference
