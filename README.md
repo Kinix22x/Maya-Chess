@@ -34,7 +34,7 @@ npm test
 npm run test:inference
 ```
 
-The automated tests cover Maia's 64×97 input tensor, side-to-move orientation, history padding, upstream golden tensor hashes for history enabled/disabled, legal-only move selection, and known move-vocabulary index values. GitHub Actions also downloads the real 5M model and WASM, verifies their SHA-256 hashes, runs ONNX inference, and compares outputs against upstream golden logits.
+The automated tests cover Maia's 64×97 input tensor, side-to-move orientation, history padding, upstream golden tensor hashes for history enabled/disabled, legal-only move selection, and known move-vocabulary index values. GitHub Actions also downloads the real 5M model and WASM, verifies their SHA-256 hashes, compares ONNX outputs against upstream golden logits, and runs an end-to-end mobile Chromium game test.
 
 ## Development branch
 
@@ -46,4 +46,4 @@ The GitHub Pages deployment workflow currently publishes `main`; this developmen
 
 ## Licenses and attributions
 
-See [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The Maia adaptation is AGPL-3.0-only; included third-party runtime components retain their own licenses.
+See [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The Maia-3 model and adapted browser inference code are subject to AGPL-3.0. The Android reference code and ONNX Runtime Web carry separate MIT notices; chess.js is BSD-2-Clause. See `THIRD_PARTY_NOTICES.md` for the precise attribution.
