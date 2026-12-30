@@ -15,7 +15,7 @@ An independent, mobile-friendly chess website built around a locally running Mai
 
 The engine uses **Maia-3 5M** (five million parameters), not the separate 79M Android model. On a first game, the page downloads roughly 36 MB (model + WASM runtime). Later visits can reuse the browser cache. The engine is not a Stockfish search engine: it predicts human-like move choices from Maia's learned move policy and selects only from legal moves.
 
-The model and WASM files are downloaded from immutable/version-pinned upstream URLs and verified against SHA-256 hashes before use.
+The model and WASM files are downloaded from immutable/version-pinned upstream URLs and verified against SHA-256 hashes before use. Before displaying the engine as ready, the worker performs a real test inference and checks both Maia output heads.
 
 ## Run locally
 
