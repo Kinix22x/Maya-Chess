@@ -25,3 +25,5 @@ jobs:
           find src -type f -name '*.mjs' -print0 | xargs -0 -n1 node --check
       - name: Run engine adapter tests
         run: npm test
+      - name: Run actual Maia-3 5M ONNX inference
+        run: node scripts/smoke-maia.mjs
