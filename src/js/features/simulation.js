@@ -139,6 +139,8 @@ function makeRun(openings, elo, gamesPerOpening) {
     modelSha256: MAIA_CONFIG.model.sha256,
     sampling: { ...MAIA_CONFIG.sampling },
     useHistory: false,
+    totalDurationMs: 0,
+    averageGameDurationMs: null,
     openings: openings.map(opening => ({
       id: opening.id,
       name: opening.name,
@@ -163,6 +165,16 @@ function settledCount(stats) {
 function scorePercent(stats) {
   const settled = settledCount(stats);
   return settled ? ((stats.whiteWins + stats.draws * 0.5) / settled) * 100 : null;
+}
+
+function formatDuration(milliseconds) {
+  const totalSeconds = Math.max(0, Math.round(milliseconds / 1000));
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  if (hours) return hours + ' Std. ' + minutes + ' Min.';
+  if (minutes) return minutes + ' Min. ' + seconds + ' Sek.';
+  return seconds + ' Sek.';
 }
 
 function setStatus(title, detail, tone = 'neutral') {
@@ -259,6 +271,10 @@ function renderRun() {
   }), { whiteWins: 0, draws: 0, blackWins: 0, capped: 0 });
   const pct = target ? completed / target * 100 : 0;
   const score = scorePercent(allStats);
+  const remaining = Math.max(0, target - completed);
+  const eta = currentRun.averageGameDurationMs && remaining > 0
+    ? 'Geschätzte Restzeit: ' + formatDuration(currentRun.averageGameDurationMs * remaining)
+    : completed === target && target > 0 ? 'Alle geplanten Partien beendet' : 'Restzeit wird nach der ersten Partie geschätzt';
 
   $('#completed-count').textContent = completed.toLocaleString('de-DE');
   $('#target-count').textContent = target.toLocaleString('de-DE');
@@ -266,6 +282,7 @@ function renderRun() {
   $('#record-count').textContent = allStats.whiteWins + ' / ' + allStats.draws + ' / ' + allStats.blackWins;
   $('#progress-fill').style.width = pct + '%';
   $('#progress-label').textContent = pct.toFixed(1) + ' % abgeschlossen · Elo ' + currentRun.elo;
+  $('#eta-label').textContent = eta;
   $('#run-meta').textContent = currentRun.openings.length + ' Eröffnungen · ' + currentRun.gamesPerOpening +
     ' Partien je Eröffnung · Maia-3 5M · ' + currentRun.elo + ' Elo';
   if (allStats.capped) {
@@ -362,6 +379,7 @@ function resultForGame(chess, wasCapped) {
 }
 
 async function playGame(opening, gameNumber, elo, seed) {
+  const startedAt = performance.now();
   const chess = new Chess();
   const script = openingWhiteMoves(opening);
   let scriptIndex = 0;
@@ -437,7 +455,8 @@ async function playGame(opening, gameNumber, elo, seed) {
     termination: outcome.termination,
     plies: chess.history().length,
     seed,
-    finishedAt: new Date().toISOString()
+    finishedAt: new Date().toISOString(),
+    durationMs: performance.now() - startedAt
   };
 }
 
@@ -495,9 +514,10 @@ async function executeRun() {
     setStatus('Maia wird vorbereitet', 'Ein einzelner Modell-Worker wird verwendet, damit der Arbeitsspeicher auf Android nicht durch mehrere Modellkopien belastet wird.', 'working');
     await obtainEngine();
 
-    for (const opening of currentRun.openings) {
-      while (opening.completed < opening.total) {
-        if (pauseRequested) break;
+    for (const openingId of currentRun.openings.map(item => item.id)) {
+      while (true) {
+        const opening = currentRun.openings.find(item => item.id === openingId);
+        if (!opening || opening.completed >= opening.total || pauseRequested) break;
         currentRun.currentOpeningId = opening.id;
         const gameNumber = opening.completed + 1;
         const seed = seedFromText(currentRun.seed + '|' + opening.id + '|' + gameNumber);
@@ -512,6 +532,8 @@ async function executeRun() {
         else if (gameResult.outcome === 'draws') nextOpening.draws += 1;
         else nextOpening.capped += 1;
         nextRun.currentOpeningId = opening.id;
+        nextRun.totalDurationMs = (nextRun.totalDurationMs || 0) + gameResult.durationMs;
+        nextRun.averageGameDurationMs = nextRun.totalDurationMs / totalCompleted(nextRun);
         nextRun.updatedAt = new Date().toISOString();
 
         const game = {
