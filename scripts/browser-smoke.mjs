@@ -161,7 +161,7 @@ try {
   );
   assert.equal(await page.locator('#completed-count').innerText(), '1', 'One real Maia pilot game should be committed');
   assert.equal(await page.locator('#target-count').innerText(), '1', 'Simulation target should be one game');
-  assert.equal(await page.locator('#opening-results tbody tr').count(), 1, 'The pilot opening should appear in live results');
+  assert.equal(await page.locator('#opening-results tr').count(), 1, 'The pilot opening should appear in live results');
   assert.equal(await page.locator('#export-pgn').isDisabled(), false, 'Completed pilot PGN export should be enabled');
   assert.deepEqual(pageErrors, [], `Simulation browser runtime errors: ${pageErrors.join('; ')}`);
   console.log('PASS: mobile Chromium verified real Maia play, cached loading, custom openings, save/load, undo, and a complete Maia-vs-Maia opening-simulation game.');
