@@ -647,6 +647,13 @@ async function obtainEngine(poolConfig) {
     enginePoolKey = poolKey;
   }
   await engine.prepare();
+  if (currentRun && engine.workerStates?.length) {
+    // Pool startup can fall back if the device cannot allocate every requested
+    // model copy; record the number of sessions that actually became ready.
+    currentRun.engineWorkerCount = engine.workerStates.length;
+    await saveRun(currentRun);
+    renderRun();
+  }
   return engine;
 }
 
