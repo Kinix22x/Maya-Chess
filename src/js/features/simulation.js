@@ -302,7 +302,7 @@ function renderRun() {
   const score = scorePercent(allStats);
   const remaining = Math.max(0, target - completed);
   const eta = currentRun.averageGameDurationMs && remaining > 0
-    ? 'Geschätzte Restzeit: ' + formatDuration(currentRun.averageGameDurationMs * remaining)
+    ? 'Geschätzte Restzeit: ' + formatDuration(currentRun.averageGameDurationMs * remaining / Math.max(1, currentRun.parallelGames || 1))
     : completed === target && target > 0 ? 'Alle geplanten Partien beendet' : 'Restzeit wird nach der ersten Partie geschätzt';
 
   $('#completed-count').textContent = completed.toLocaleString('de-DE');
@@ -654,6 +654,15 @@ async function executeRun() {
       'working'
     );
     await obtainEngine();
+    if (parallelGames > 1) {
+      $('#current-opening').textContent = 'Parallele Simulation';
+      $('#current-game-number').textContent = parallelGames + ' gleichzeitig';
+      $('#current-turn').textContent = 'Mehrere Partien laufen ohne gemeinsame Live-Brettanzeige';
+      $('#current-ply').textContent = '0 aktive Partien';
+      $('#live-board').replaceChildren();
+      $('#live-moves').replaceChildren();
+      renderEvaluation(null);
+    }
 
     for (const openingId of currentRun.openings.map(item => item.id)) {
       const opening = currentRun.openings.find(item => item.id === openingId);
@@ -685,6 +694,7 @@ async function executeRun() {
           const gameNumber = reserveGameNumber();
           if (gameNumber === null) return;
           activeGameCount += 1;
+          if (parallelGames > 1) $('#current-ply').textContent = activeGameCount + ' aktive Partien';
           setStatus(
             'Simulation läuft',
             opening.name + ' · ' + activeGameCount + ' von ' + parallelGames + ' parallele Partien aktiv',
@@ -705,6 +715,7 @@ async function executeRun() {
           } finally {
             inFlightNumbers.delete(gameNumber);
             activeGameCount = Math.max(0, activeGameCount - 1);
+            if (parallelGames > 1) $('#current-ply').textContent = activeGameCount + ' aktive Partien';
           }
         }
       };
@@ -1012,7 +1023,7 @@ $('#resume-simulation').addEventListener('click', executeRun);
 $('#pause-simulation').addEventListener('click', () => {
   if (!running) return;
   pauseRequested = true;
-  setStatus('Pause vorgemerkt', 'Die aktuelle Partie wird noch zu Ende gespielt und anschließend gespeichert.', 'working');
+  setStatus('Pause vorgemerkt', 'Alle bereits laufenden Partien werden beendet und anschließend gespeichert.', 'working');
 });
 $('#archive-opening').addEventListener('change', event => {
   archiveOpeningId = event.target.value;
