@@ -115,8 +115,32 @@ async function initialize() {
   if (!session.inputNames.includes('tokens') ||
       !session.inputNames.includes('self_elo') ||
       !session.inputNames.includes('opponent_elo') ||
-      !session.outputNames.includes('move_logits')) {
+      !session.outputNames.includes('move_logits') ||
+      !session.outputNames.includes('value_logits')) {
     throw new Error('Das Maia-Modell hat eine unerwartete Ein-/Ausgabestruktur.');
+  }
+
+  // Verify a real forward pass before exposing the engine as ready.
+  progress('self-test', 'Maia-3 5M führt einen kurzen Modelltest aus …');
+  const probeFeeds = {
+    tokens: new ort.Tensor('float32', encodeHistory([
+      'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
+    ]), [1, 64, 97]),
+    self_elo: new ort.Tensor('int64', new BigInt64Array([1200n]), [1]),
+    opponent_elo: new ort.Tensor('int64', new BigInt64Array([1200n]), [1])
+  };
+  let probeOutputs = null;
+  try {
+    probeOutputs = await session.run(probeFeeds, ['move_logits', 'value_logits']);
+    const probePolicy = new Float32Array(await probeOutputs.move_logits.getData());
+    const probeValues = new Float32Array(await probeOutputs.value_logits.getData());
+    if (probePolicy.length !== 4352 || probeValues.length !== 3 ||
+        !probePolicy.every(Number.isFinite) || !probeValues.every(Number.isFinite)) {
+      throw new Error('Der Maia-Modelltest lieferte ungültige Ausgabewerte.');
+    }
+  } finally {
+    for (const tensor of Object.values(probeOutputs || {})) tensor.dispose?.();
+    for (const tensor of Object.values(probeFeeds)) tensor.dispose?.();
   }
 
   progress('ready', 'Maia-3 5M ist bereit.');
