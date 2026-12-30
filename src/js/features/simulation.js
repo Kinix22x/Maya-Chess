@@ -22,6 +22,8 @@ let running = false;
 let pauseRequested = false;
 let wakeLock = null;
 let currentGames = [];
+let archiveOpeningId = '';
+let archiveView = null;
 
 function openDatabase() {
   return new Promise((resolve, reject) => {
@@ -303,8 +305,8 @@ function renderRun() {
   renderRunButtons();
 }
 
-function renderLiveBoard(chess) {
-  const board = $('#live-board');
+function renderLiveBoard(chess, selector = '#live-board') {
+  const board = $(selector);
   const rows = chess.board();
   const history = chess.history({ verbose: true });
   const lastMove = history.at(-1);
@@ -358,8 +360,8 @@ function renderEvaluation(evaluation) {
     Math.round(evaluation.loss * 100) + ' % Niederlage. Modellwert, keine Stockfish-Suche.';
 }
 
-function renderLiveMoves(chess) {
-  const container = $('#live-moves');
+function renderLiveMoves(chess, selector = '#live-moves') {
+  const container = $(selector);
   const history = chess.history();
   container.replaceChildren();
   if (!history.length) {
@@ -422,7 +424,7 @@ async function playGame(opening, gameNumber, elo, seed, speedMode = 'live') {
   let capped = false;
   let latestEvaluation = null;
   const random = mulberry32(seed);
-  renderCurrentGame(chess, opening.name, gameNumber, 'Startposition wird vorbereitet');
+  if (speedMode !== 'max') renderCurrentGame(chess, opening.name, gameNumber, 'Startposition wird vorbereitet');
   if (speedMode === 'live') await new Promise(resolve => setTimeout(resolve, 30));
 
   while (!chess.isGameOver()) {
@@ -465,7 +467,7 @@ async function playGame(opening, gameNumber, elo, seed, speedMode = 'live') {
 
     const lastMove = chess.history().at(-1);
     const isScripted = forcedWhiteMove;
-    if (speedMode === 'live' || chess.history().length % 8 === 0) {
+    if (speedMode === 'live' || (speedMode === 'turbo' && chess.history().length % 8 === 0)) {
       renderCurrentGame(
         chess,
         opening.name,
@@ -593,8 +595,10 @@ async function executeRun() {
         };
 
         await commitCompletedGame(nextRun, game);
+        currentGames.push(game);
         currentRun = nextRun;
         renderRun();
+        renderArchiveViewer();
         // playGame already rendered the final board and Maia WDL evaluation.
         if (pauseRequested) break;
       }
@@ -630,6 +634,7 @@ async function loadLatestRun() {
   if (!currentRun) {
     setStatus('Bereit', 'Wähle Eröffnungen und starte den Pilotlauf.', 'neutral');
     renderRun();
+    renderArchiveViewer();
     return;
   }
   if (currentRun.status === 'running' || currentRun.status === 'ready') {
@@ -638,6 +643,7 @@ async function loadLatestRun() {
     await saveRun(currentRun);
   }
   currentGames = await getGamesForRun(currentRun.id);
+  currentGames.sort((a, b) => a.openingId.localeCompare(b.openingId) || a.gameNumber - b.gameNumber);
   const selectedIds = new Set(currentRun.openings.map(item => item.id));
   $('#opening-picker').querySelectorAll('input[type="checkbox"]').forEach(input => {
     input.checked = selectedIds.has(input.value);
@@ -651,11 +657,184 @@ async function loadLatestRun() {
     setStatus('Gespeicherter Lauf gefunden', 'Du kannst mit der nächsten noch offenen Partie fortsetzen.', 'neutral');
   }
   renderRun();
+  renderArchiveViewer();
 }
 
 function selectedOpenings() {
   const selectedIds = new Set([...$('#opening-picker').querySelectorAll('input:checked')].map(input => input.value));
   return [...BUILTIN_OPENINGS, ...getCustomOpenings()].filter(opening => selectedIds.has(opening.id));
+}
+
+function averageGameFromGames(games, openingName) {
+  const sequences = games.map(game => {
+    try {
+      const parsed = new Chess();
+      parsed.loadPgn(game.pgn);
+      return parsed.history({ verbose: true }).map(move => ({
+        san: move.san, from: move.from, to: move.to, promotion: move.promotion
+      }));
+    } catch {
+      return [];
+    }
+  }).filter(moves => moves.length > 0);
+  const representative = new Chess();
+  let active = sequences;
+  const support = [];
+  for (let ply = 0; ply < MAX_PLIES; ply++) {
+    const counts = new Map();
+    for (const moves of active) {
+      const san = moves[ply]?.san;
+      if (san) counts.set(san, (counts.get(san) || 0) + 1);
+    }
+    if (!counts.size) break;
+    const [san, count] = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
+    try {
+      representative.move(san);
+    } catch {
+      break;
+    }
+    support.push({ san, count, total: active.length });
+    active = active.filter(moves => moves[ply]?.san === san);
+  }
+  representative.header(
+    'Event', 'Maya Chess · Häufigste gemeinsame Zugfolge',
+    'Opening', openingName,
+    'Games', String(games.length),
+    'Method', 'At each position choose the most frequent next move among games sharing the selected prefix',
+    'Result', '*'
+  );
+  return { pgn: representative.pgn(), support, plies: representative.history().length };
+}
+
+function selectedArchiveGames() {
+  return currentGames
+    .filter(game => game.openingId === archiveOpeningId)
+    .sort((a, b) => a.gameNumber - b.gameNumber);
+}
+
+function renderArchiveViewer() {
+  const select = $('#archive-opening');
+  const list = $('#archive-game-list');
+  if (!select || !list) return;
+  const previous = archiveOpeningId || select.value;
+  const openingsWithGames = currentRun?.openings.filter(opening =>
+    currentGames.some(game => game.openingId === opening.id)
+  ) || [];
+  select.replaceChildren();
+  openingsWithGames.forEach(opening => {
+    const option = document.createElement('option');
+    option.value = opening.id;
+    option.textContent = opening.name + ' (' + currentGames.filter(game => game.openingId === opening.id).length + ')';
+    select.append(option);
+  });
+  if (!openingsWithGames.length) {
+    archiveOpeningId = '';
+    list.replaceChildren();
+    const empty = document.createElement('p');
+    empty.className = 'empty-state';
+    empty.textContent = 'Nach der ersten gespeicherten Partie erscheinen hier alle Partien je Eröffnung.';
+    list.append(empty);
+    $('#average-game').disabled = true;
+    $('#archive-title').textContent = 'Noch keine gespeicherten Partien';
+    $('#archive-board').replaceChildren();
+    $('#archive-moves').replaceChildren();
+    $('#archive-position').textContent = '—';
+    $('#archive-prev').disabled = true;
+    $('#archive-next').disabled = true;
+    return;
+  }
+  archiveOpeningId = openingsWithGames.some(item => item.id === previous) ? previous : openingsWithGames[0].id;
+  select.value = archiveOpeningId;
+  const opening = openingsWithGames.find(item => item.id === archiveOpeningId);
+  const games = selectedArchiveGames();
+  list.replaceChildren();
+  games.forEach(game => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'archive-game-item' + (archiveView?.gameId === game.id ? ' active' : '');
+    button.dataset.gameId = game.id;
+    const label = document.createElement('strong');
+    label.textContent = 'Partie ' + game.gameNumber;
+    const meta = document.createElement('small');
+    meta.textContent = game.result + ' · ' + game.plies + ' Halbzüge · ' + formatDuration(game.durationMs);
+    button.append(label, meta);
+    list.append(button);
+  });
+  $('#average-game').disabled = games.length === 0;
+  if (!archiveView || (archiveView.gameId && !games.some(game => game.id === archiveView.gameId)) ||
+      (archiveView.openingId && archiveView.openingId !== archiveOpeningId)) {
+    if (games.length) showArchivedGame(games[0]);
+    else showAverageGame();
+  } else {
+    renderArchivePosition();
+  }
+  $('#archive-title').textContent = opening.name + ' · ' + games.length + ' gespeicherte Partien';
+}
+
+function renderArchivePosition() {
+  if (!archiveView) return;
+  const chess = new Chess();
+  const moves = archiveView.moves || [];
+  for (const move of moves.slice(0, archiveView.index)) {
+    chess.move({ from: move.from, to: move.to, promotion: move.promotion });
+  }
+  renderLiveBoard(chess, '#archive-board');
+  renderLiveMoves(chess, '#archive-moves');
+  $('#archive-position').textContent = archiveView.label + ' · Zug ' + archiveView.index + ' / ' + moves.length;
+  $('#archive-prev').disabled = archiveView.index <= 0;
+  $('#archive-next').disabled = archiveView.index >= moves.length;
+}
+
+function showArchivedGame(game) {
+  try {
+    const parsed = new Chess();
+    parsed.loadPgn(game.pgn);
+    archiveView = {
+      openingId: game.openingId,
+      gameId: game.id,
+      label: 'Partie ' + game.gameNumber + ' (' + game.result + ')',
+      moves: parsed.history({ verbose: true }).map(move => ({
+        san: move.san, from: move.from, to: move.to, promotion: move.promotion
+      })),
+      index: 0
+    };
+    $('#archive-title').textContent = 'Partie ' + game.gameNumber + ' · ' + game.result;
+    renderArchiveViewerListActive();
+    renderArchivePosition();
+  } catch (error) {
+    setStatus('Partie kann nicht geöffnet werden', error.message, 'error');
+  }
+}
+
+function renderArchiveViewerListActive() {
+  $('#archive-game-list').querySelectorAll('[data-game-id]').forEach(button => {
+    button.classList.toggle('active', button.dataset.gameId === archiveView?.gameId);
+  });
+}
+
+function showAverageGame() {
+  const games = selectedArchiveGames();
+  if (!games.length) return;
+  const opening = currentRun.openings.find(item => item.id === archiveOpeningId);
+  const average = averageGameFromGames(games, opening?.name || 'Eröffnung');
+  const parsed = new Chess();
+  parsed.loadPgn(average.pgn);
+  archiveView = {
+    openingId: archiveOpeningId,
+    gameId: null,
+    label: 'Häufigste gemeinsame Zugfolge · ' + games.length + ' Partien',
+    moves: parsed.history({ verbose: true }).map(move => ({
+      san: move.san, from: move.from, to: move.to, promotion: move.promotion
+    })),
+    index: 0,
+    support: average.support
+  };
+  $('#archive-title').textContent = 'Durchschnittspartie · ' + opening.name + ' · ' + average.plies + ' Halbzüge';
+  renderArchiveViewerListActive();
+  renderArchivePosition();
+  const caption = $('#archive-caption');
+  caption.textContent = 'Jeder Zug ist der häufigste nächste Zug unter den Partien, die bis dahin denselben Zugverlauf hatten. Das ist eine repräsentative Mehrheitslinie, kein mathematischer Mittelwert. ' +
+    (average.support.length ? 'Der letzte Zug kommt bei ' + average.support.at(-1).count + ' von ' + average.support.at(-1).total + ' passenden Partien vor.' : '');
 }
 
 function exportCsv() {
@@ -717,6 +896,30 @@ $('#pause-simulation').addEventListener('click', () => {
   if (!running) return;
   pauseRequested = true;
   setStatus('Pause vorgemerkt', 'Die aktuelle Partie wird noch zu Ende gespielt und anschließend gespeichert.', 'working');
+});
+$('#archive-opening').addEventListener('change', event => {
+  archiveOpeningId = event.target.value;
+  archiveView = null;
+  renderArchiveViewer();
+});
+$('#archive-game-list').addEventListener('click', event => {
+  const button = event.target.closest('[data-game-id]');
+  if (!button) return;
+  const game = selectedArchiveGames().find(item => item.id === button.dataset.gameId);
+  if (game) showArchivedGame(game);
+});
+$('#average-game').addEventListener('click', showAverageGame);
+$('#archive-prev').addEventListener('click', () => {
+  if (archiveView && archiveView.index > 0) { archiveView.index--; renderArchivePosition(); }
+});
+$('#archive-next').addEventListener('click', () => {
+  if (archiveView && archiveView.index < archiveView.moves.length) { archiveView.index++; renderArchivePosition(); }
+});
+$('#archive-start').addEventListener('click', () => {
+  if (archiveView) { archiveView.index = 0; renderArchivePosition(); }
+});
+$('#archive-end').addEventListener('click', () => {
+  if (archiveView) { archiveView.index = archiveView.moves.length; renderArchivePosition(); }
 });
 $('#export-csv').addEventListener('click', exportCsv);
 $('#export-pgn').addEventListener('click', exportPgn);
