@@ -1,21 +1,27 @@
 # Third-party notices
 
-## Maia-3 5M model and browser inference
+## Maia-3 5M model
 
-This site uses the Maia-3 5M ONNX model, a historical 5-million-parameter Maia-3 export. The pinned model asset is fetched at runtime from:
+This site uses **Maia-3 5M**, the historical 5-million-parameter Maia-3 export. It is not the newer 79M mobile model.
 
-- Source repository: https://github.com/Dash1971/maia-chess-android
+- Model project: https://github.com/CSSLab/maia3
+- Published checkpoint: https://huggingface.co/UofTCSSLab/Maia3-5M
+- Model licence: GNU Affero General Public License v3.0 (AGPL-3.0), as stated by the model distributor's [third-party notice](https://github.com/Dash1971/maia-chess-android/blob/4e80de9402f6d1944d6582d7a6ab09b8b33fe223/THIRD_PARTY_NOTICES.md).
+- Runtime ONNX export source: https://github.com/Dash1971/maia-chess-android
 - Pinned source commit: `4e80de9402f6d1944d6582d7a6ab09b8b33fe223`
 - Model path: `assets/models/maia3-5m.onnx`
-- SHA-256: `ddae2aa893b5ca7ec94d24178871f1c337d09fd72ff38abe8d76b8ecf08cb942`
+- Model SHA-256: `ddae2aa893b5ca7ec94d24178871f1c337d09fd72ff38abe8d76b8ecf08cb942`
 
-The model and Maia-3 research are attributed to the University of Toronto Computational Social Science Lab (CSSLab). See the [Maia-3 project](https://github.com/CSSLab/maia3) and the model/source repository for model provenance and applicable terms. The 5M asset is not the newer 79M mobile model.
+The model is attributed to the University of Toronto Computational Social Science Lab (CSSLab). The binary is fetched from the pinned source commit at runtime; it is not copied into this repository.
 
-The Maia FEN encoder, move-vocabulary mapping, and sampling approach in `src/js/engine/maia-core.js` are adapted from Mobile Maia browser and Android implementation code. Copyright 2026 Mobile Maia contributors; SPDX-License-Identifier: AGPL-3.0-only. Source:
-- https://github.com/Dash1971/mobilemaia.org
-- https://github.com/Dash1971/maia-chess-android
+## Maia browser inference and encoder adaptations
 
-The relevant source license is included in this repository's `LICENSE`.
+The Maia FEN encoder, move-vocabulary mapping, and sampling implementation are adapted from the following reference projects:
+
+- Mobile Maia browser: https://github.com/Dash1971/mobilemaia.org — AGPL-3.0.
+- Maia Chess for Android: https://github.com/Dash1971/maia-chess-android — original application code MIT, with Maia-3 separately licensed AGPL-3.0.
+
+Copyright notices and source licences are retained. The complete AGPL-3.0 text is in this repository's `LICENSE`; the Android reference implementation's MIT notice is in `src/js/third-party/maia-chess-android-MIT-LICENSE.txt`.
 
 ## ONNX Runtime Web 1.31.1
 
