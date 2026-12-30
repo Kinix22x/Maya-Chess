@@ -1,4 +1,5 @@
 import { BUILTIN_OPENINGS } from '../opening-data.js';
+import { MAIA_CONFIG } from '../engine/maia-config.js';
 import { getCustomOpenings, saveSetup, getSetup } from '../storage.js';
 const $ = s => document.querySelector(s);
 const slider = $('#elo-slider'), eloText = $('#elo-value'), select = $('#opening-select');
@@ -21,7 +22,7 @@ if (old) {
 function getSelected(name){ return document.querySelector(`input[name="${name}"]:checked`)?.value ?? ''; }
 function selectedOpening(){ return allOpenings.find(x=>x.id===select.value) ?? BUILTIN_OPENINGS[0]; }
 function update(){
-  eloText.textContent=slider.value; $('#preview-elo').textContent=slider.value;
+  eloText.textContent=slider.value; $('#preview-elo').textContent=slider.value; $('#preview-maia-elo').textContent=MAIA_CONFIG.chessComRapidToMaia[slider.value] ?? '—';
   const side=getSelected('side'); $('#preview-side').textContent=side==='black'?'Schwarz':side==='random'?'Zufällig':'Weiß';
   const op=selectedOpening(); $('#preview-opening').textContent=op.name; $('#opening-description').textContent=op.description || 'Eigene Eröffnung.';
   const time=getSelected('time'); $('#preview-time').textContent=time==='unlimited'?'Ohne Zeitlimit':time;
