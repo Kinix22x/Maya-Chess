@@ -587,7 +587,7 @@ function persistCompletedGame(opening, gameNumber, gameResult) {
     currentGames.push(game);
     currentRun = nextRun;
     // Keep durable per-game commits, but batch expensive dashboard updates.
-    const fastMode = currentRun.speedMode === 'max' || currentRun.speedMode === 'turbo';
+    const fastMode = (currentRun.parallelGames || 1) > 1 || currentRun.speedMode === 'max' || currentRun.speedMode === 'turbo';
     const refreshUi = !fastMode || gameNumber === 1 || gameNumber % 10 === 0 ||
       nextOpening.completed === nextOpening.total;
     if (refreshUi) renderRun();
