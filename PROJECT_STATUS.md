@@ -16,7 +16,7 @@
 
 ## Still to verify / improve
 
-- [ ] Run the automated tests and fix any failures
+- [x] Run automated adapter tests in GitHub Actions (9 tests passing)
 - [ ] Load the actual model and make a real Maia move in a browser
 - [ ] Test first download, cache reuse, and memory use on Android
 - [ ] Test every bundled opening and custom opening end-to-end
