@@ -122,12 +122,22 @@ try {
   await page.locator('#opening-select').selectOption(customOpening.id);
   await page.locator('#setup-form button[type="submit"]').click();
   await page.waitForURL('**/game.html');
+  const persistedSetup = await page.evaluate(() => JSON.parse(localStorage.getItem('maiaChess.setup.v1') || '{}'));
+  console.log('Persisted custom-opening setup: ' + JSON.stringify(persistedSetup));
+  assert.equal(persistedSetup.openingMoves, customOpening.moves, 'Setup must persist the selected custom move line');
 
   await page.waitForFunction(
     () => document.querySelector('#engine-state')?.textContent.trim() === 'BEREIT',
     undefined,
     { timeout: 60000 }
   );
+  const customGameState = await page.evaluate(() => ({
+    moveCount: document.querySelector('#move-count')?.textContent,
+    turnStatus: document.querySelector('#turn-status')?.textContent,
+    boardHint: document.querySelector('#board-hint')?.textContent,
+    openingName: document.querySelector('#opening-name')?.textContent
+  }));
+  console.log('Custom-opening game state: ' + JSON.stringify(customGameState));
   assert.equal(await page.locator('#move-count').innerText(), '5 HALBZÜGE');
   assert.equal(await page.locator('#turn-status').innerText(), 'Du bist am Zug.');
   assert.deepEqual(pageErrors, [], `Browser runtime errors: ${pageErrors.join('; ')}`);
