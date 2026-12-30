@@ -7,22 +7,23 @@
 - [x] Custom openings are checked with a real chess rules library before saving
 - [x] Interactive 8×8 board with legal moves, checkmate/draw detection, move list, and undo
 - [x] Maia-3 5M FEN/history encoder and 4,352-entry move-policy mapping
+- [x] Encoder verified against upstream 5M golden tensor SHA-256 fixtures (history on/off)
 - [x] Legal-only policy sampling using the Maia move scores
 - [x] Web Worker + ONNX Runtime Web/WASM inference adapter
 - [x] Pinned model/runtime assets with SHA-256 verification and browser cache
 - [x] Local save/load/delete of games in the browser
 - [x] Attribution and third-party license notices
-- [x] Node test definitions and CI workflow added
+- [x] Node test definitions and CI workflow added (11 adapter tests + syntax checks)
 
 ## Still to verify / improve
 
-- [x] Run automated adapter tests in GitHub Actions (9 tests passing)
+- [x] Run automated adapter tests in GitHub Actions (11 tests passing)
 - [ ] Load the actual model and make a real Maia move in a browser
 - [ ] Test first download, cache reuse, and memory use on Android
 - [ ] Test every bundled opening and custom opening end-to-end
 - [ ] Verify save/load and continue-from-save on mobile
-- [ ] Add promotion choice UI (current default is queen)
-- [ ] Add a move clock; the selected time-control UI is not yet a running clock
+- [x] Promotion choice UI (queen, rook, bishop, knight)
+- [ ] Add an optional move clock (not implemented yet)
 - [ ] Merge/deploy the development branch after browser testing
 
 **Important:** The engine adapter and game flow are now implemented in source, but this branch has not yet been run in the user's Android browser. A successful real-world Maia inference is not claimed until that test passes.
