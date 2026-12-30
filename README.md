@@ -31,9 +31,10 @@ Then open `http://localhost:8000`.
 
 ```bash
 npm test
+npm run test:inference
 ```
 
-The automated tests cover Maia's 64×97 input tensor, side-to-move orientation, history padding, upstream golden tensor hashes for history enabled/disabled, legal-only move selection, and known move-vocabulary index values. GitHub Actions also checks JavaScript syntax.
+The automated tests cover Maia's 64×97 input tensor, side-to-move orientation, history padding, upstream golden tensor hashes for history enabled/disabled, legal-only move selection, and known move-vocabulary index values. GitHub Actions also downloads the real 5M model and WASM, verifies their SHA-256 hashes, runs ONNX inference, and compares outputs against upstream golden logits.
 
 ## Development branch
 
