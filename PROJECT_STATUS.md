@@ -13,11 +13,16 @@
 - [x] Startup smoke test runs a real ONNX forward pass before the engine reports ready
 - [x] CI downloads the pinned Maia model and WASM, verifies SHA-256, then compares real ONNX outputs against upstream 5M golden logits
 - [x] Mobile Chromium end-to-end test: first-load engine init, human move, real Maia reply, save/load, undo, and verified CacheStorage reuse on reload
-- [x] Browser-tested all nine built-in opening entries, custom PGN saving, invalid PGN rejection, and starting a game from a stored custom opening as Black
+- [x] Expanded the simulation/opening library to 30 prepared opening lines plus the standard start position
+- [x] Added Maia-3 WDL evaluation bar using the model's own [loss, draw, win] output, converted to White perspective (not Stockfish centipawns)
+- [x] Improved live-board styling and last-move highlighting
+- [x] Added select-all/default opening controls, Live/Turbo modes, and configurable game count up to 1,000,000 per opening
+- [x] Browser smoke test updated to validate all 31 built-in entries and the evaluation bar
+- [x] Custom PGN saving, invalid PGN rejection, and starting a game from a stored custom opening as Black
 - [x] Pinned model/runtime assets with SHA-256 verification and browser cache
 - [x] Local save/load/delete of games in the browser
 - [x] Attribution and third-party license notices
-- [x] Node test definitions and CI workflow added (11 adapter tests + syntax checks)
+- [x] Node test definitions and CI workflow added (13 adapter tests + syntax checks)
 
 ## Still to verify / improve
 
@@ -30,5 +35,6 @@
 - [x] Promotion choice UI (queen, rook, bishop, knight)
 - [ ] Add an optional move clock (not implemented yet)
 - [ ] Merge/deploy the development branch after browser testing
+- [ ] Measure actual Maia games/minute and long-run IndexedDB capacity on the user's Android device
 
 **Important:** The engine adapter and game flow are now implemented in source, but this branch has not yet been run in the user's Android browser. A successful real-world Maia inference is not claimed until that test passes.
