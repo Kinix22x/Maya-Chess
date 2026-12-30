@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { encodeHistory, mirrorUciMove, maiaMoveIndex, chooseMaiaMove } from '../src/js/engine/maia-core.js';
+import { nextWhiteOpeningMove, advanceOpeningLine } from '../src/js/features/opening-line.js';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const BLACK_TO_MOVE = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 1';
@@ -22,6 +23,33 @@ function tensorHash(tokens) {
     .update(Buffer.from(tokens.buffer, tokens.byteOffset, tokens.byteLength))
     .digest('hex');
 }
+
+test('opening script stops when Maia Black deviates from the prescribed line', () => {
+  const line = [
+    { color: 'w', san: 'e4' },
+    { color: 'b', san: 'e5' },
+    { color: 'w', san: 'Nf3' },
+    { color: 'b', san: 'Nc6' },
+    { color: 'w', san: 'Bc4' }
+  ];
+  assert.deepEqual(nextWhiteOpeningMove(line, 0), line[0]);
+  const afterWhite = advanceOpeningLine(line, 0, line[0]);
+  assert.equal(afterWhite, 1);
+  assert.equal(advanceOpeningLine(line, afterWhite, { color: 'b', san: 'd5' }), line.length);
+  assert.equal(nextWhiteOpeningMove(line, line.length), null);
+});
+
+test('opening script continues only after the expected Black reply', () => {
+  const line = [
+    { color: 'w', san: 'e4' },
+    { color: 'b', san: 'e5' },
+    { color: 'w', san: 'Nf3' }
+  ];
+  const afterWhite = advanceOpeningLine(line, 0, line[0]);
+  const afterBlack = advanceOpeningLine(line, afterWhite, line[1]);
+  assert.equal(afterBlack, 2);
+  assert.deepEqual(nextWhiteOpeningMove(line, afterBlack), line[2]);
+});
 
 test('Maia encoder returns the expected 64 x 97 float tensor', () => {
   const tokens = encodeHistory([START]);
