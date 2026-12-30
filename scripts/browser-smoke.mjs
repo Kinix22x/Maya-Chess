@@ -97,6 +97,23 @@ try {
   console.log('Checking built-in and custom opening workflows…');
   await page.goto(`${baseUrl}/openings.html`, { waitUntil: 'domcontentloaded' });
   assert.equal(await page.locator('.opening-entry').count(), 31, 'Thirty opening lines plus the standard start position should be listed');
+  const openingValidation = await page.evaluate(async () => {
+    const [{ Chess }, { BUILTIN_OPENINGS }] = await Promise.all([
+      import('https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js'),
+      import('/src/js/opening-data.js')
+    ]);
+    return BUILTIN_OPENINGS.map(opening => {
+      try {
+        const chess = new Chess();
+        if (opening.moves) chess.loadPgn(opening.moves + ' *');
+        return { id: opening.id, valid: true };
+      } catch (error) {
+        return { id: opening.id, valid: false, error: error.message };
+      }
+    });
+  });
+  assert.equal(openingValidation.length, 31, 'Thirty opening lines plus standard position should be available');
+  assert.ok(openingValidation.every(item => item.valid), 'Every built-in opening PGN must be legal: ' + JSON.stringify(openingValidation.filter(item => !item.valid)));
 
   await page.locator('#opening-name').fill('Browser test opening');
   await page.locator('#opening-pgn').fill('1. d4 d5 2. Bf4 Nf6 3. e3');
