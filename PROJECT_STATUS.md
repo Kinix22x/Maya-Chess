@@ -9,4 +9,4 @@
 - [ ] Benchmark games/minute, CPU temperature, memory use, and long-run stability on the user's physical Android device.
 - [ ] Benchmark desktop throughput and compare one-thread vs multi-thread WASM under cross-origin isolation.
 
-These are code-level optimizations, not measured speed-up claims. Multi-threaded WASM only activates when the hosting site provides cross-origin isolation headers; otherwise the browser safely falls back to one thread.
+These are code-level optimizations, not measured speed-up claims. Multi-threaded WASM only activates when the hosting site provides cross-origin isolation headers; a Netlify `_headers` file was added for this purpose. GitHub Pages may not apply those headers, so it safely falls back to one thread there.
