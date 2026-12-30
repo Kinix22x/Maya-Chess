@@ -20,9 +20,17 @@ export function chooseEnginePoolConfig({
 
   let sessionLimit = 1;
   if (mobile) {
-    // Two full Maia sessions are reserved for higher-memory, multi-core devices.
-    const highMemoryMobile = memoryGb >= 6 || (memoryGb === 0 && cores >= 8);
-    if (cores >= 6 && highMemoryMobile) sessionLimit = 2;
+    // More independent sessions increase memory use, so reserve four copies
+    // for devices that report both a high core count and at least 8 GB RAM.
+    if (cores >= 8 && memoryGb >= 8) {
+      sessionLimit = 4;
+    } else if (cores >= 8 && (memoryGb >= 6 || memoryGb === 0)) {
+      // Firefox may not expose deviceMemory; use a conservative three-session
+      // tier on 8+ core phones rather than disabling parallel CPU work.
+      sessionLimit = 3;
+    } else if (cores >= 6 && memoryGb >= 4) {
+      sessionLimit = 2;
+    }
   } else if (cores >= 12 && (memoryGb === 0 || memoryGb >= 8)) {
     sessionLimit = 4;
   } else if (cores >= 6 && (memoryGb === 0 || memoryGb >= 4)) {
