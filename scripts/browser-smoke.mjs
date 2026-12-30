@@ -30,6 +30,7 @@ try {
   console.log('Waiting for the browser Worker to download, verify, initialize and self-test Maia…');
   await page.waitForFunction(
     () => document.querySelector('#engine-state')?.textContent.trim() === 'BEREIT',
+    undefined,
     { timeout: 240000 }
   );
 
@@ -42,6 +43,7 @@ try {
 
   await page.waitForFunction(
     () => document.querySelector('#move-count')?.textContent.trim() === '2 HALBZÜGE',
+    undefined,
     { timeout: 60000 }
   );
   const moves = await page.locator('#move-list').innerText();
@@ -58,6 +60,7 @@ try {
   await page.locator('#load-game').click();
   await page.waitForFunction(
     () => document.querySelector('#move-count')?.textContent.trim() === '2 HALBZÜGE',
+    undefined,
     { timeout: 10000 }
   );
 
@@ -65,6 +68,7 @@ try {
   await page.locator('#undo-move').click();
   await page.waitForFunction(
     () => document.querySelector('#move-count')?.textContent.trim() === '0 HALBZÜGE',
+    undefined,
     { timeout: 10000 }
   );
 
