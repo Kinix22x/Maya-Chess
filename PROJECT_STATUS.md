@@ -38,3 +38,11 @@
 - [ ] Measure actual Maia games/minute and long-run IndexedDB capacity on the user's Android device
 
 **Important:** The engine adapter and game flow are now implemented in source, but this branch has not yet been run in the user's Android browser. A successful real-world Maia inference is not claimed until that test passes.
+
+
+## Simulation speed and archive viewer
+
+- Turbo+ mode suppresses all intermediate board and move-list DOM updates during a game; the final position is still rendered after each game. This reduces UI overhead without changing Maia inference, Elo, or sampling. It does not accelerate the neural network itself.
+- The archive viewer lists all completed games in the currently selected run, grouped by opening, and allows move-by-move playback.
+- The representative "average game" is a conditional majority line: at each position, it chooses the most frequent next move among games that share the already-selected move prefix. It is not a literal arithmetic average of games.
+- Archived PGNs are stored in IndexedDB and remain local to the browser.
