@@ -4,6 +4,7 @@ import { getCustomOpenings } from '../storage.js';
 import { MAIA_CONFIG } from '../engine/maia-config.js';
 import { MaiaClient } from '../engine/maia-client.js';
 import { chooseMaiaMove, maiaWdlForWhite } from '../engine/maia-core.js';
+import { nextWhiteOpeningMove, advanceOpeningLine } from './opening-line.js';
 
 const $ = selector => document.querySelector(selector);
 const DB_NAME = 'maya-opening-research';
@@ -113,12 +114,13 @@ function mulberry32(seed) {
   };
 }
 
-function openingWhiteMoves(opening) {
+function openingLineMoves(opening) {
   const parsed = new Chess();
   if (opening.moves?.trim()) parsed.loadPgn(opening.moves.trim() + ' *');
-  return parsed.history({ verbose: true })
-    .filter(move => move.color === 'w')
-    .map(move => move.san);
+  return parsed.history({ verbose: true }).map(move => ({
+    color: move.color,
+    san: move.san
+  }));
 }
 
 function makeEmptyStats(total) {
@@ -419,7 +421,7 @@ function resultForGame(chess, wasCapped) {
 async function playGame(opening, gameNumber, elo, seed, speedMode = 'live') {
   const startedAt = performance.now();
   const chess = new Chess();
-  const script = openingWhiteMoves(opening);
+  const script = openingLineMoves(opening);
   let scriptIndex = 0;
   let capped = false;
   let latestEvaluation = null;
@@ -435,14 +437,20 @@ async function playGame(opening, gameNumber, elo, seed, speedMode = 'live') {
 
     let forcedWhiteMove = false;
     if (chess.turn() === 'w' && scriptIndex < script.length) {
-      try {
-        chess.move(script[scriptIndex]);
-        scriptIndex += 1;
-        forcedWhiteMove = true;
-      } catch {
-        // The next planned White move is illegal after Black's actual reply.
-        // The opening script ends permanently; both colors now use Maia.
+      const expectedWhiteMove = nextWhiteOpeningMove(script, scriptIndex);
+      if (!expectedWhiteMove) {
+        // Black deviated from the supplied opening line. From this point,
+        // both sides play freely instead of forcing an unrelated White move.
         scriptIndex = script.length;
+      } else {
+        try {
+          chess.move(expectedWhiteMove.san);
+          scriptIndex = advanceOpeningLine(script, scriptIndex, expectedWhiteMove);
+          forcedWhiteMove = true;
+        } catch {
+          // The planned White move is no longer legal; end the opening script.
+          scriptIndex = script.length;
+        }
       }
     }
 
@@ -463,6 +471,10 @@ async function playGame(opening, gameNumber, elo, seed, speedMode = 'live') {
       const request = { from: move.from, to: move.to };
       if (move.promotion) request.promotion = move.promotion;
       chess.move(request);
+      if (chess.turn() === 'w' && scriptIndex < script.length) {
+        const playedBlackMove = chess.history({ verbose: true }).at(-1);
+        scriptIndex = advanceOpeningLine(script, scriptIndex, playedBlackMove);
+      }
     }
 
     const lastMove = chess.history().at(-1);
