@@ -1,5 +1,6 @@
 name: Deploy Maia Chess to GitHub Pages
 
+# Deploy the tested Maia development branch while it is being previewed.
 on:
   push:
     branches: [main, integration/maia5m-browser]
