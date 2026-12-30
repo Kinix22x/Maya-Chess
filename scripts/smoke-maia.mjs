@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { MAIA_CONFIG } from '../src/js/engine/maia-config.js';
+import { MAIA_CONFIG, toMaiaElo } from '../src/js/engine/maia-config.js';
 import { encodeHistory } from '../src/js/engine/maia-core.js';
+
+const EXPECTED_RAPID_MAPPING = { 600: 1000, 800: 1200, 1000: 1300, 1200: 1500, 1400: 1600, 1600: 1800, 1800: 1900, 2000: 2100, 2200: 2200 };
+assert.deepEqual(MAIA_CONFIG.chessComRapidToMaia, EXPECTED_RAPID_MAPPING, 'Chess.com Rapid mapping changed unexpectedly');
+for (const [rapid, maia] of Object.entries(EXPECTED_RAPID_MAPPING)) {
+  assert.equal(toMaiaElo(Number(rapid)), maia, `Wrong Maia mapping for Chess.com Rapid ${rapid}`);
+}
+console.log('PASS: Chess.com Rapid rating mapping 600–2200 -> Maia input 1000–2200.');
 
 const GOLDEN_HISTORY = [
   'r3rk2/1p1n1ppQ/p3p3/4q1N1/7P/8/PP3PP1/3R2K1 b - h3 0 22',
