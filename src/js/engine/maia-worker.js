@@ -6,9 +6,24 @@ import { encodeHistory, sha256 } from './maia-core.js';
 let session = null;
 let ort = null;
 let initialization = null;
+const downloadProgress = new Map();
+const downloadTotal = MAIA_CONFIG.model.bytes + MAIA_CONFIG.runtime.wasm.bytes;
 
 function progress(stage, message, loaded = null, total = null, label = '') {
   self.postMessage({ type: 'progress', stage, message, loaded, total, label });
+}
+
+function reportDownload(label, loaded) {
+  downloadProgress.set(label, loaded);
+  const loadedTotal = [...downloadProgress.values()].reduce((sum, value) => sum + value, 0);
+  self.postMessage({
+    type: 'progress',
+    stage: 'download',
+    message: 'Modell und Laufzeit werden geladen …',
+    loaded: loadedTotal,
+    total: downloadTotal,
+    label: 'Maia-3 5M + ONNX Runtime'
+  });
 }
 
 async function verifiedBytes(asset, label) {
@@ -41,7 +56,7 @@ async function verifiedBytes(asset, label) {
         }
         bytes.set(value, offset);
         offset += value.length;
-        progress('download', `${label} wird geladen …`, offset, asset.bytes, label);
+        reportDownload(label, offset);
       }
     } catch (error) {
       await reader.cancel().catch(() => {});
@@ -59,7 +74,7 @@ async function verifiedBytes(asset, label) {
     throw new Error(`${label}: falsche Dateigröße (${offset} statt ${asset.bytes} Bytes).`);
   }
 
-  progress('verify', `${label}: Prüfsumme wird kontrolliert …`, asset.bytes, asset.bytes, label);
+  progress('verify', `${label}: Prüfsumme wird kontrolliert …`, null, null, label);
   const hash = await sha256(bytes);
   if (hash !== asset.sha256) {
     if (cache) await cache.delete(asset.url);
