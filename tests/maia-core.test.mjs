@@ -65,3 +65,19 @@ test('Maia sampling rejects malformed policy sizes', () => {
   const chess = { turn: () => 'w', moves: () => [] };
   assert.throws(() => chooseMaiaMove(chess, new Float32Array(100)));
 });
+
+test('Maia sampling maps black-to-move legal moves through rank mirroring', () => {
+  const chess = {
+    turn: () => 'b',
+    moves: () => [
+      { from: 'e7', to: 'e5', san: 'e5' },
+      { from: 'd7', to: 'd5', san: 'd5' }
+    ]
+  };
+  const logits = new Float32Array(4352).fill(-100);
+  logits[maiaMoveIndex('e7e5', true)] = 20;
+  logits[maiaMoveIndex('d7d5', true)] = -2;
+  const move = chooseMaiaMove(chess, logits, { temperature: 0 });
+  assert.equal(move.from, 'e7');
+  assert.equal(move.to, 'e5');
+});
