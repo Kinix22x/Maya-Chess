@@ -181,6 +181,7 @@ try {
   assert.equal(await page.locator('#opening-results tr').count(), 1, 'The pilot opening should appear in live results');
   assert.equal(await page.locator('#export-pgn').isDisabled(), false, 'Completed pilot PGN export should be enabled');
   assert.notEqual(await page.locator('#eval-white-score').innerText(), '—', 'The Maia WDL evaluation bar should receive a model evaluation');
+  assert.match(await page.locator('#current-turn').innerText(), /Partie beendet/, 'The live board should show the final position after the simulation game');
   assert.ok(await page.locator('#eval-white').evaluate(el => Number.parseFloat(el.style.height) >= 0), 'The White evaluation segment should render');
   assert.deepEqual(pageErrors, [], `Simulation browser runtime errors: ${pageErrors.join('; ')}`);
   console.log('PASS: mobile Chromium verified real Maia play, cached loading, custom openings, save/load, undo, and a complete Maia-vs-Maia opening-simulation game.');
