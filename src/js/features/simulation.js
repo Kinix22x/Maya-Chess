@@ -129,7 +129,7 @@ function makeEmptyStats(total) {
   return { total, completed: 0, whiteWins: 0, draws: 0, blackWins: 0, capped: 0 };
 }
 
-function makeRun(openings, chessComRapidElo, gamesPerOpening, speedMode) {
+function makeRun(openings, chessComRapidElo, gamesPerOpening, speedMode, parallelGames) {
   const elo = toMaiaElo(chessComRapidElo);
   const now = new Date().toISOString();
   return {
@@ -144,7 +144,7 @@ function makeRun(openings, chessComRapidElo, gamesPerOpening, speedMode) {
     chessComRapidElo,
     gamesPerOpening,
     speedMode,
-    parallelGames: recommendParallelGames(),
+    parallelGames,
     model: MAIA_CONFIG.model.id,
     modelSha256: MAIA_CONFIG.model.sha256,
     sampling: { ...MAIA_CONFIG.sampling },
@@ -640,7 +640,7 @@ async function executeRun() {
   currentRun.status = 'running';
   currentRun.updatedAt = new Date().toISOString();
   currentRun.startedAt ||= currentRun.updatedAt;
-  currentRun.parallelGames = Math.max(1, Math.min(4, currentRun.parallelGames || recommendParallelGames()));
+  currentRun.parallelGames = [1, 4, 8, 16].includes(Number(currentRun.parallelGames)) ? Number(currentRun.parallelGames) : 4;
   completionQueue = Promise.resolve();
   await saveRun(currentRun);
   renderRunButtons();
@@ -766,7 +766,7 @@ async function loadLatestRun() {
   }
   currentGames = await getGamesForRun(currentRun.id);
   currentGames.sort((a, b) => a.openingId.localeCompare(b.openingId) || a.gameNumber - b.gameNumber);
-  currentRun.parallelGames = Math.max(1, Math.min(4, currentRun.parallelGames || recommendParallelGames()));
+  currentRun.parallelGames = [1, 4, 8, 16].includes(Number(currentRun.parallelGames)) ? Number(currentRun.parallelGames) : 4;
   const selectedIds = new Set(currentRun.openings.map(item => item.id));
   $('#opening-picker').querySelectorAll('input[type="checkbox"]').forEach(input => {
     input.checked = selectedIds.has(input.value);
@@ -774,6 +774,7 @@ async function loadLatestRun() {
   $('#simulation-elo').value = String(currentRun.chessComRapidElo ?? 1200);
   $('#games-per-opening').value = String(currentRun.gamesPerOpening);
   $('#simulation-speed').value = currentRun.speedMode || 'live';
+  $('#parallel-games').value = String(currentRun.parallelGames);
   if (currentRun.status === 'completed') {
     setStatus('Letzter Lauf abgeschlossen', totalCompleted(currentRun) + ' Partien sind auf diesem Gerät gespeichert.', 'success');
   } else {
@@ -997,6 +998,7 @@ $('#start-simulation').addEventListener('click', async () => {
   const openings = selectedOpenings();
   const elo = Number($('#simulation-elo').value);
   const gamesPerOpening = Number($('#games-per-opening').value);
+  const parallelGames = Number($('#parallel-games').value);
   if (!openings.length) {
     setStatus('Keine Eröffnung ausgewählt', 'Wähle mindestens eine Eröffnung aus.', 'error');
     return;
@@ -1005,11 +1007,15 @@ $('#start-simulation').addEventListener('click', async () => {
     setStatus('Ungültige Elo', 'Wähle eine Chess.com-Rapid-Stufe zwischen 600 und 2200 in 200er-Schritten.', 'error');
     return;
   }
+  if (![1, 4, 8, 16].includes(parallelGames)) {
+    setStatus('Ungültige Parallelität', 'Wähle 1, 4, 8 oder 16 parallele Partien.', 'error');
+    return;
+  }
   if (!Number.isSafeInteger(gamesPerOpening) || gamesPerOpening < 1 || gamesPerOpening > 1000000) {
     setStatus('Ungültige Partienzahl', 'Gib eine ganze Zahl zwischen 1 und 1.000.000 Partien pro Eröffnung ein.', 'error');
     return;
   }
-  currentRun = makeRun(openings, elo, gamesPerOpening, $('#simulation-speed').value);
+  currentRun = makeRun(openings, elo, gamesPerOpening, $('#simulation-speed').value, parallelGames);
   currentGames = [];
   archiveView = null;
   archiveOpeningId = '';
@@ -1065,7 +1071,7 @@ window.addEventListener('beforeunload', event => {
 async function initialize() {
   try {
     renderOpeningsPicker();
-    $('#parallel-info').textContent = 'Automatik: bis zu ' + recommendParallelGames() + ' parallele Partien auf diesem Gerät. Eine gemeinsame Maia-Modellkopie hält den Speicherbedarf niedrig.';
+    $('#parallel-info').textContent = 'Wähle 1, 4, 8 oder 16 aktive Partien. Eine gemeinsame Maia-Modellkopie hält den zusätzlichen Speicherbedarf niedrig; 16 kann auf schwächeren Geräten dennoch mehr RAM benötigen.';
     db = await openDatabase();
     await loadLatestRun();
   } catch (error) {
