@@ -389,7 +389,10 @@ $('#load-game').addEventListener('click', () => {
     replacement.loadPgn(saved.pgn);
     chess = replacement;
     playerColor = saved.playerColor === 'b' ? 'b' : 'w';
-    elo = Number(saved.elo) || elo;
+    const savedElo = Number(saved.elo);
+    if (Number.isInteger(savedElo) && savedElo >= 600 && savedElo <= 2600 && savedElo % 100 === 0) {
+      elo = savedElo;
+    }
     openingPlyCount = 0;
     currentGameId = saved.id;
     setup = { ...setup, openingName: saved.openingName || 'Gespeicherte Partie' };
