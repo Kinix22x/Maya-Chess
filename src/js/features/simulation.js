@@ -1,7 +1,7 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { BUILTIN_OPENINGS } from '../opening-data.js';
 import { getCustomOpenings } from '../storage.js';
-import { MAIA_CONFIG } from '../engine/maia-config.js';
+import { MAIA_CONFIG, toMaiaElo } from '../engine/maia-config.js';
 import { MaiaClient } from '../engine/maia-client.js';
 import { chooseMaiaMove, maiaWdlForWhite } from '../engine/maia-core.js';
 import { nextWhiteOpeningMove, advanceOpeningLine } from './opening-line.js';
@@ -127,7 +127,8 @@ function makeEmptyStats(total) {
   return { total, completed: 0, whiteWins: 0, draws: 0, blackWins: 0, capped: 0 };
 }
 
-function makeRun(openings, elo, gamesPerOpening, speedMode) {
+function makeRun(openings, chessComRapidElo, gamesPerOpening, speedMode) {
+  const elo = toMaiaElo(chessComRapidElo);
   const now = new Date().toISOString();
   return {
     id: 'run-' + Date.now() + '-' + randomSeed().toString(16),
@@ -138,6 +139,7 @@ function makeRun(openings, elo, gamesPerOpening, speedMode) {
     finishedAt: null,
     status: 'ready',
     elo,
+    chessComRapidElo,
     gamesPerOpening,
     speedMode,
     model: MAIA_CONFIG.model.id,
@@ -210,10 +212,10 @@ function renderOpeningsPicker() {
   });
 
   const elo = $('#simulation-elo');
-  for (let value = 600; value <= 2600; value += 100) {
+  for (let value = 600; value <= 2200; value += 200) {
     const option = document.createElement('option');
     option.value = String(value);
-    option.textContent = value + ' Elo';
+    option.textContent = value + ' Chess.com Rapid';
     if (value === 1200) option.selected = true;
     elo.append(option);
   }
@@ -292,10 +294,10 @@ function renderRun() {
   $('#white-score').textContent = score === null ? '—' : score.toFixed(1) + ' %';
   $('#record-count').textContent = allStats.whiteWins + ' / ' + allStats.draws + ' / ' + allStats.blackWins;
   $('#progress-fill').style.width = pct + '%';
-  $('#progress-label').textContent = pct.toFixed(1) + ' % abgeschlossen · Elo ' + currentRun.elo;
+  $('#progress-label').textContent = pct.toFixed(1) + ' % abgeschlossen · Chess.com Rapid ' + (currentRun.chessComRapidElo ?? 'unbekannt');
   $('#eta-label').textContent = eta;
   $('#run-meta').textContent = currentRun.openings.length + ' Eröffnungen · ' + currentRun.gamesPerOpening +
-    ' Partien je Eröffnung · Maia-3 5M · ' + currentRun.elo + ' Elo';
+    ' Partien je Eröffnung · Chess.com Rapid ' + (currentRun.chessComRapidElo ?? 'unbekannt') + ' · Maia-Eingabe ' + currentRun.elo;
   if (allStats.capped) {
     $('#capped-note').hidden = false;
     $('#capped-note').textContent = allStats.capped + ' Partie(n) erreichten das Sicherheitslimit von ' + MAX_PLIES +
@@ -498,8 +500,9 @@ async function playGame(opening, gameNumber, elo, seed, speedMode = 'live') {
     'Site', 'Maya Chess',
     'White', 'Maia-3 5M',
     'Black', 'Maia-3 5M',
-    'WhiteElo', String(elo),
-    'BlackElo', String(elo),
+    'WhiteElo', String(MAIA_CONFIG.chessComRapidToMaia && Object.entries(MAIA_CONFIG.chessComRapidToMaia).find(([, mapped]) => mapped === elo)?.[0] || '?'),
+    'BlackElo', String(MAIA_CONFIG.chessComRapidToMaia && Object.entries(MAIA_CONFIG.chessComRapidToMaia).find(([, mapped]) => mapped === elo)?.[0] || '?'),
+    'MaiaInputElo', String(elo),
     'Opening', opening.name,
     'Result', outcome.result,
     'Termination', outcome.termination
@@ -599,6 +602,8 @@ async function executeRun() {
           openingName: opening.name,
           gameNumber,
           elo: nextRun.elo,
+          chessComRapidElo: nextRun.chessComRapidElo,
+          maiaElo: nextRun.elo,
           model: nextRun.model,
           modelSha256: nextRun.modelSha256,
           sampling: nextRun.sampling,
@@ -660,7 +665,7 @@ async function loadLatestRun() {
   $('#opening-picker').querySelectorAll('input[type="checkbox"]').forEach(input => {
     input.checked = selectedIds.has(input.value);
   });
-  $('#simulation-elo').value = String(currentRun.elo);
+  $('#simulation-elo').value = String(currentRun.chessComRapidElo ?? 1200);
   $('#games-per-opening').value = String(currentRun.gamesPerOpening);
   $('#simulation-speed').value = currentRun.speedMode || 'live';
   if (currentRun.status === 'completed') {
@@ -890,8 +895,8 @@ $('#start-simulation').addEventListener('click', async () => {
     setStatus('Keine Eröffnung ausgewählt', 'Wähle mindestens eine Eröffnung aus.', 'error');
     return;
   }
-  if (!Number.isInteger(elo) || elo < 600 || elo > 2600 || elo % 100 !== 0) {
-    setStatus('Ungültige Elo', 'Wähle eine Elo-Stufe zwischen 600 und 2600.', 'error');
+  if (!Number.isInteger(elo) || !Object.hasOwn(MAIA_CONFIG.chessComRapidToMaia, elo)) {
+    setStatus('Ungültige Elo', 'Wähle eine Chess.com-Rapid-Stufe zwischen 600 und 2200 in 200er-Schritten.', 'error');
     return;
   }
   if (!Number.isSafeInteger(gamesPerOpening) || gamesPerOpening < 1 || gamesPerOpening > 1000000) {
