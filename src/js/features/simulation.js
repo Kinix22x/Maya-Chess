@@ -478,6 +478,7 @@ async function playGame(opening, gameNumber, elo, seed, speedMode = 'live') {
   }
 
   const outcome = resultForGame(chess, capped);
+  renderCurrentGame(chess, opening.name, gameNumber, 'Partie beendet · ' + outcome.result, latestEvaluation);
   chess.header(
     'Event', 'Maya Chess Opening Pilot',
     'Site', 'Maya Chess',
