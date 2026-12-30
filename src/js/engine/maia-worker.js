@@ -1,0 +1,170 @@
+// Copyright 2026 Mobile Maia contributors.
+ // SPDX-License-Identifier: AGPL-3.0-only
+import { MAIA_CONFIG } from './maia-config.js';
+import { encodeHistory, sha256 } from './maia-core.js';
+
+let session = null;
+let ort = null;
+let initialization = null;
+
+function progress(stage, message, loaded = null, total = null, label = '') {
+  self.postMessage({ type: 'progress', stage, message, loaded, total, label });
+}
+
+async function verifiedBytes(asset, label) {
+  const cache = 'caches' in self ? await caches.open(MAIA_CONFIG.cacheName).catch(() => null) : null;
+  let response = cache ? await cache.match(asset.url) : null;
+  let source = response ? 'cache' : 'network';
+
+  if (!response) {
+    response = await fetch(asset.url, { credentials: 'omit', cache: 'force-cache' });
+  }
+  if (!response.ok || response.type === 'opaque') {
+    throw new Error(`${label}: Download fehlgeschlagen (HTTP ${response.status}).`);
+  }
+
+  let cacheWrite = Promise.resolve();
+  if (cache && source === 'network') {
+    cacheWrite = cache.put(asset.url, response.clone()).catch(() => {});
+  }
+
+  const bytes = new Uint8Array(asset.bytes);
+  let offset = 0;
+  if (response.body?.getReader) {
+    const reader = response.body.getReader();
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (offset + value.length > bytes.length) {
+          throw new Error(`${label}: Datei ist größer als die verifizierte Version.`);
+        }
+        bytes.set(value, offset);
+        offset += value.length;
+        progress('download', `${label} wird geladen …`, offset, asset.bytes, label);
+      }
+    } catch (error) {
+      await reader.cancel().catch(() => {});
+      throw error;
+    }
+  } else {
+    const buffer = await response.arrayBuffer();
+    offset = buffer.byteLength;
+    if (offset <= bytes.length) bytes.set(new Uint8Array(buffer));
+  }
+
+  await cacheWrite;
+  if (offset !== asset.bytes) {
+    if (cache) await cache.delete(asset.url);
+    throw new Error(`${label}: falsche Dateigröße (${offset} statt ${asset.bytes} Bytes).`);
+  }
+
+  progress('verify', `${label}: Prüfsumme wird kontrolliert …`, asset.bytes, asset.bytes, label);
+  const hash = await sha256(bytes);
+  if (hash !== asset.sha256) {
+    if (cache) await cache.delete(asset.url);
+    throw new Error(`${label}: SHA-256 stimmt nicht; die Datei wurde verworfen.`);
+  }
+
+  return bytes;
+}
+
+async function initialize() {
+  progress('download', 'Maia-3 5M wird vorbereitet …');
+  const [modelBytes, wasmBytes] = await Promise.all([
+    verifiedBytes(MAIA_CONFIG.model, 'Maia-Modell'),
+    verifiedBytes(MAIA_CONFIG.runtime.wasm, 'ONNX-Laufzeit')
+  ]);
+
+  progress('runtime', 'Maia-Modell wird im Browser initialisiert …');
+  ort = await import(MAIA_CONFIG.runtime.module);
+  if (ort.env.versions.web !== MAIA_CONFIG.runtime.version) {
+    throw new Error('Die ONNX-Laufzeitversion stimmt nicht mit der geprüften Version überein.');
+  }
+
+  ort.env.wasm.numThreads = 1;
+  ort.env.wasm.proxy = false;
+  ort.env.wasm.wasmPaths = {
+    mjs: new URL('./ort-5m-256m.mjs', import.meta.url).href
+  };
+  ort.env.wasm.wasmBinary = wasmBytes;
+
+  session = await ort.InferenceSession.create(modelBytes, {
+    executionProviders: ['wasm'],
+    graphOptimizationLevel: 'all',
+    executionMode: 'sequential',
+    enableMemPattern: false
+  });
+
+  if (!session.inputNames.includes('tokens') ||
+      !session.inputNames.includes('self_elo') ||
+      !session.inputNames.includes('opponent_elo') ||
+      !session.outputNames.includes('move_logits')) {
+    throw new Error('Das Maia-Modell hat eine unerwartete Ein-/Ausgabestruktur.');
+  }
+
+  progress('ready', 'Maia-3 5M ist bereit.');
+  self.postMessage({ type: 'ready' });
+}
+
+async function predict(id, args) {
+  if (!session || !ort) throw new Error('Die Maia-Engine ist noch nicht bereit.');
+  const elo = Number(args.elo);
+  if (!Number.isInteger(elo) || elo < 600 || elo > 2600 || elo % 100 !== 0) {
+    throw new Error('Ungültige Maia-Elo-Einstellung.');
+  }
+
+  const tokens = encodeHistory(args.fenHistory, Boolean(args.useHistory));
+  const feeds = {
+    tokens: new ort.Tensor('float32', tokens, [1, 64, 97]),
+    self_elo: new ort.Tensor('int64', new BigInt64Array([BigInt(elo)]), [1]),
+    opponent_elo: new ort.Tensor('int64', new BigInt64Array([BigInt(elo)]), [1])
+  };
+
+  let outputs = null;
+  try {
+    const started = performance.now();
+    outputs = await session.run(feeds, ['move_logits', 'value_logits']);
+    const policy = new Float32Array(await outputs.move_logits.getData());
+    const values = new Float32Array(await outputs.value_logits.getData());
+
+    if (policy.length !== 4352 || values.length !== 3 ||
+        !policy.every(Number.isFinite) || !values.every(Number.isFinite)) {
+      throw new Error('Maia hat ungültige Ausgabewerte geliefert.');
+    }
+
+    self.postMessage({
+      type: 'prediction',
+      id,
+      policy,
+      values,
+      elapsedMs: performance.now() - started
+    }, [policy.buffer, values.buffer]);
+  } finally {
+    for (const tensor of Object.values(outputs || {})) tensor.dispose?.();
+    for (const tensor of Object.values(feeds)) tensor.dispose?.();
+  }
+}
+
+self.onmessage = ({ data }) => {
+  if (data?.type === 'init') {
+    if (!initialization) {
+      initialization = initialize().catch(error => {
+        self.postMessage({ type: 'error', message: error.message || String(error) });
+        throw error;
+      });
+      initialization.catch(() => {});
+    }
+    return;
+  }
+
+  if (data?.type === 'predict') {
+    Promise.resolve(initialization)
+      .then(() => predict(data.id, data.args))
+      .catch(error => self.postMessage({
+        type: 'error',
+        id: data.id,
+        message: error.message || String(error)
+      }));
+  }
+};
