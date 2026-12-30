@@ -9,47 +9,58 @@
  * Each frame is oriented for its own side to move. With history disabled,
  * the current board is repeated eight times, matching the released default.
  */
+function writeFenFrames(tokens, fen, frames) {
+  const fields = String(fen).trim().split(/\\s+/);
+  const placement = fields[0];
+  const side = fields[1];
+  if (!placement || (side !== 'w' && side !== 'b')) {
+    throw new Error('Invalid FEN passed to Maia.');
+  }
+
+  const blackToMove = side === 'b';
+  const ranks = placement.split('/');
+  if (ranks.length !== 8) throw new Error('Invalid FEN board layout.');
+
+  ranks.forEach((rank, rankIndex) => {
+    let file = 0;
+    for (const symbol of rank) {
+      if (/^[1-8]$/.test(symbol)) {
+        file += Number(symbol);
+        continue;
+      }
+
+      const piece = 'pnbrqk'.indexOf(symbol.toLowerCase());
+      if (piece < 0 || file > 7) throw new Error('Invalid FEN piece placement.');
+
+      const square = (blackToMove ? rankIndex : 7 - rankIndex) * 8 + file;
+      const isOwnPiece = (symbol === symbol.toUpperCase()) !== blackToMove;
+      const channel = piece + (isOwnPiece ? 0 : 6);
+      for (const frame of frames) tokens[square * 97 + frame * 12 + channel] = 1;
+      file++;
+    }
+    if (file !== 8) throw new Error('Invalid FEN rank width.');
+  });
+}
+
+/**
+ * Encodes the eight board frames expected by Maia-3.
+ * With history disabled, one FEN is parsed once and copied into all eight frames.
+ * With history enabled, the most recent eight frames are encoded separately.
+ */
 export function encodeHistory(positions, useHistory = false) {
   if (!Array.isArray(positions) || positions.length === 0) {
     throw new Error('Maia needs at least one FEN position.');
   }
 
-  const window = useHistory ? positions.slice(-8) : positions.slice(-1);
-  while (window.length < 8) window.unshift(window[0]);
-
   const tokens = new Float32Array(64 * 97);
-  window.forEach((fen, frame) => {
-    const fields = String(fen).trim().split(/\s+/);
-    const placement = fields[0];
-    const side = fields[1];
-    if (!placement || (side !== 'w' && side !== 'b')) {
-      throw new Error('Invalid FEN passed to Maia.');
-    }
+  if (!useHistory) {
+    writeFenFrames(tokens, positions[positions.length - 1], [0, 1, 2, 3, 4, 5, 6, 7]);
+    return tokens;
+  }
 
-    const blackToMove = side === 'b';
-    const ranks = placement.split('/');
-    if (ranks.length !== 8) throw new Error('Invalid FEN board layout.');
-
-    ranks.forEach((rank, rankIndex) => {
-      let file = 0;
-      for (const symbol of rank) {
-        if (/^[1-8]$/.test(symbol)) {
-          file += Number(symbol);
-          continue;
-        }
-
-        const piece = 'pnbrqk'.indexOf(symbol.toLowerCase());
-        if (piece < 0 || file > 7) throw new Error('Invalid FEN piece placement.');
-
-        const square = (blackToMove ? rankIndex : 7 - rankIndex) * 8 + file;
-        const isOwnPiece = (symbol === symbol.toUpperCase()) !== blackToMove;
-        const channel = frame * 12 + piece + (isOwnPiece ? 0 : 6);
-        tokens[square * 97 + channel] = 1;
-        file++;
-      }
-      if (file !== 8) throw new Error('Invalid FEN rank width.');
-    });
-  });
+  const window = positions.slice(-8);
+  while (window.length < 8) window.unshift(window[0]);
+  window.forEach((fen, frame) => writeFenFrames(tokens, fen, [frame]));
   return tokens;
 }
 
