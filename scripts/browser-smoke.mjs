@@ -195,7 +195,7 @@ try {
   assert.match(await page.locator('#archive-title').innerText(), /Partie 1/, 'An individual archived game should be playable');
   assert.deepEqual(pageErrors, [], `Simulation browser runtime errors: ${pageErrors.join('; ')}`);
 
-  console.log('Running a two-game Maia worker-pool smoke test…');
+  console.log('Running a four-game Maia worker-pool smoke test…');
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'hardwareConcurrency', { configurable: true, value: 8 });
     Object.defineProperty(navigator, 'deviceMemory', { configurable: true, value: 8 });
@@ -208,18 +208,18 @@ try {
   });
   await page.locator('#simulation-elo').selectOption('1200');
   await page.locator('#parallel-games').selectOption('4');
-  await page.locator('#games-per-opening').fill('2');
+  await page.locator('#games-per-opening').fill('4');
   await page.locator('#start-simulation').click();
   await page.waitForFunction(
     () => document.querySelector('#simulation-status')?.textContent.trim() === 'Simulation abgeschlossen',
     undefined,
     { timeout: 240000 }
   );
-  assert.equal(await page.locator('#completed-count').innerText(), '2', 'Both concurrent Maia games should be committed');
-  assert.equal(await page.locator('#target-count').innerText(), '2', 'Parallel smoke target should be two games');
-  assert.match(await page.locator('#run-meta').innerText(), /2 Maia-Worker/, 'The adaptive engine should use two independent sessions on the simulated high-spec test device');
+  assert.equal(await page.locator('#completed-count').innerText(), '4', 'All concurrent Maia games should be committed');
+  assert.equal(await page.locator('#target-count').innerText(), '4', 'Parallel smoke target should be four games');
+  assert.match(await page.locator('#run-meta').innerText(), /4 Maia-Worker/, 'The adaptive engine should use four independent sessions on the simulated high-spec test device');
   assert.deepEqual(pageErrors, [], `Parallel simulation browser errors: ${pageErrors.join('; ')}`);
-  console.log('PASS: Chromium verified the adaptive two-session Maia worker pool with real concurrent Maia-vs-Maia games.');
+  console.log('PASS: Chromium verified the adaptive four-session Maia worker pool with real concurrent Maia-vs-Maia games.');
 } finally {
   await browser.close();
 }
