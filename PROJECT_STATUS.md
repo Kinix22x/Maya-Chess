@@ -11,6 +11,7 @@
 - [x] Legal-only policy sampling using the Maia move scores
 - [x] Web Worker + ONNX Runtime Web/WASM inference adapter
 - [x] Startup smoke test runs a real ONNX forward pass before the engine reports ready
+- [x] CI downloads the pinned Maia model and WASM, verifies SHA-256, then compares real ONNX outputs against upstream 5M golden logits
 - [x] Pinned model/runtime assets with SHA-256 verification and browser cache
 - [x] Local save/load/delete of games in the browser
 - [x] Attribution and third-party license notices
@@ -19,7 +20,7 @@
 ## Still to verify / improve
 
 - [x] Run automated adapter tests in GitHub Actions (11 tests passing)
-- [ ] Verify the actual model makes a real Maia move in an Android/desktop browser
+- [ ] Verify the actual model makes a real Maia move in an Android/desktop browser (the real model has passed a Node/ONNX golden-output test)
 - [ ] Test first download, cache reuse, and memory use on Android
 - [ ] Test every bundled opening and custom opening end-to-end
 - [ ] Verify save/load and continue-from-save on mobile
