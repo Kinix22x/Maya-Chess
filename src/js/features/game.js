@@ -19,6 +19,7 @@ let selectedSquare = null;
 let selectedMoves = [];
 let maiaThinking = false;
 let currentGameId = null;
+let promotionChoices = [];
 let engine = null;
 
 function setEngineStatus(state, message, progress = null, label = '') {
@@ -254,7 +255,9 @@ function maybeMaiaMove() {
     if (chess.isGameOver() || chess.turn() === playerColor) return;
     const move = chooseMaiaMove(chess, result.policy, MAIA_CONFIG.sampling);
     if (!move) return;
-    chess.move({ from: move.from, to: move.to, promotion: move.promotion || 'q' });
+    const request = { from: move.from, to: move.to };
+    if (move.promotion) request.promotion = move.promotion;
+    chess.move(request);
     makeHeaders();
     currentGameId = null;
     $('#board-hint').textContent = `Maia hat ${move.san} gespielt.`;
@@ -269,11 +272,9 @@ function maybeMaiaMove() {
 
 function applyHumanMove(move) {
   try {
-    const result = chess.move({
-      from: move.from,
-      to: move.to,
-      promotion: move.promotion || 'q'
-    });
+    const request = { from: move.from, to: move.to };
+    if (move.promotion) request.promotion = move.promotion;
+    const result = chess.move(request);
     if (!result) return;
     selectedSquare = null;
     selectedMoves = [];
@@ -293,9 +294,13 @@ $('#chess-board').addEventListener('click', event => {
   if (!squareButton || maiaThinking || chess.isGameOver() || chess.turn() !== playerColor) return;
   const square = squareButton.dataset.square;
   if (selectedSquare && selectedMoves.some(move => move.to === square)) {
-    const candidate = selectedMoves.find(move => move.to === square && move.promotion === 'q')
-      || selectedMoves.find(move => move.to === square);
-    applyHumanMove(candidate);
+    const candidates = selectedMoves.filter(move => move.to === square);
+    if (candidates.length > 1 && candidates.some(move => move.promotion)) {
+      promotionChoices = candidates;
+      $('#promotion-dialog').showModal();
+    } else {
+      applyHumanMove(candidates[0]);
+    }
     return;
   }
   const piece = chess.get(square);
@@ -326,6 +331,30 @@ $('#undo-move').addEventListener('click', () => {
   if (!chess.isGameOver() && chess.turn() !== playerColor) maybeMaiaMove();
 });
 
+$('#promotion-dialog').addEventListener('click', event => {
+  const button = event.target.closest('[data-promotion]');
+  if (!button) return;
+  const move = promotionChoices.find(candidate => candidate.promotion === button.dataset.promotion);
+  promotionChoices = [];
+  $('#promotion-dialog').close();
+  if (move) applyHumanMove(move);
+});
+
+$('#promotion-cancel').addEventListener('click', () => {
+  promotionChoices = [];
+  $('#promotion-dialog').close();
+  selectedSquare = null;
+  selectedMoves = [];
+  renderBoard();
+});
+
+$('#promotion-dialog').addEventListener('cancel', () => {
+  promotionChoices = [];
+  selectedSquare = null;
+  selectedMoves = [];
+  renderBoard();
+});
+
 $('#save-game').addEventListener('click', saveCurrentGame);
 $('#new-game').addEventListener('click', () => {
   if (confirm('Aktuelle Partie wirklich verlassen und ein neues Spiel öffnen? Nicht gespeicherte Züge gehen verloren.')) {
@@ -344,6 +373,7 @@ $('#load-game').addEventListener('click', () => {
     elo = Number(saved.elo) || elo;
     openingPlyCount = 0;
     currentGameId = saved.id;
+    setup = { ...setup, openingName: saved.openingName || 'Gespeicherte Partie' };
     $('#opponent-elo').textContent = elo;
     $('#player-side').textContent = playerColor === 'w' ? 'Weiß' : 'Schwarz';
     $('#opening-name').textContent = saved.openingName || 'Gespeicherte Partie';
