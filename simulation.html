@@ -34,7 +34,7 @@
       </section>
 
       <section class="panel setup-panel">
-        <div class="panel-heading"><span class="step-index">01</span><div><h3>Pilotlauf konfigurieren</h3><p>Standardmäßig sind Italienisch, Spanisch und Schottisch mit jeweils 100 Partien auf 1200 Elo ausgewählt. Du kannst die Partienzahl und das Anzeigetempo selbst festlegen.</p></div></div>
+        <div class="panel-heading"><span class="step-index">01</span><div><h3>Pilotlauf konfigurieren</h3><p>Es gibt 30 vorbereitete Eröffnungslinien plus die normale Startposition. Standardmäßig sind Italienisch, Spanisch und Schottisch ausgewählt. Du kannst alle auswählen, die Partienzahl und das Anzeigetempo selbst festlegen.</p></div></div>
         <div id="opening-picker" class="opening-picker" aria-label="Eröffnungen auswählen"></div>
         <div class="opening-selection-actions">
           <button class="button secondary" id="select-all-openings" type="button">Alle Eröffnungen auswählen</button>
@@ -112,7 +112,8 @@
           <li>Schwarz spielt immer frei mit Maia. Nur Weiß erhält die vorgegebene Folge seiner weißen Eröffnungszüge.</li>
           <li>Wenn ein vorgegebener weißer Zug nach einer abweichenden schwarzen Antwort illegal ist, endet die Vorgabe sofort. Ab dann spielt auch Weiß vollständig mit Maia.</li>
           <li>Sampling: Temperatur 1,0 und Top-P 1,0; Maia-Züge werden aus den legalen Zügen nach den echten Modell-Logits gezogen.</li>
-          <li>Die aktuelle Spielseite verwendet Maia ohne Positionshistorie. Diese Einstellung bleibt im gesamten Lauf unverändert.</li>
+          <li>Die aktuelle Spielseite verwendet Maia ohne Positionshistorie. Diese Einstellung bleibt im gesamten Lauf unverändert.
+          <li>Die Live-Bewertungsleiste zeigt Maia-3s WDL-Ausgabe aus Sicht von Weiß (Sieg/Remis/Niederlage), nicht eine Stockfish-Suche oder Centipawn-Bewertung.</li></li>
         </ul>
         <p class="field-hint">Wichtig: Dieser Browser-Pilot ist ein technischer Funktionstest, noch keine belastbare wissenschaftliche Rangliste. Turbo reduziert die Live-Anzeige und Wartepausen, verändert aber keine Maia-Berechnung. Auf Android läuft absichtlich nur eine Partie gleichzeitig; sehr große Läufe können den lokalen Speicher des Browsers überschreiten. Für Millionenpartien brauchen wir einen Server-Runner. Für 10.000 bis 1.000.000 Partien je Gruppe brauchen wir später einen dauerhaften Server-Runner.</p>
       </section>
