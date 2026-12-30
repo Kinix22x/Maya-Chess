@@ -100,9 +100,9 @@ async function initialize() {
 
   ort.env.wasm.numThreads = 1;
   ort.env.wasm.proxy = false;
-  ort.env.wasm.wasmPaths = {
-    mjs: new URL('./ort-5m-256m.mjs', import.meta.url).href
-  };
+  const boundedLoader = new URL('./ort-5m-256m.mjs', import.meta.url);
+  boundedLoader.search = new URL(import.meta.url).search;
+  ort.env.wasm.wasmPaths = { mjs: boundedLoader.href };
   ort.env.wasm.wasmBinary = wasmBytes;
 
   session = await ort.InferenceSession.create(modelBytes, {
