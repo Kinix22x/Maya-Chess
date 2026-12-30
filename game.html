@@ -57,6 +57,17 @@
             <button class="button secondary" id="new-game" type="button">Neues Spiel</button>
           </div>
           <p class="board-hint" id="board-hint">Tippe zuerst eine Figur und danach das Zielfeld an.</p>
+          <dialog id="promotion-dialog" class="promotion-dialog" aria-labelledby="promotion-title">
+            <h2 id="promotion-title">Bauernumwandlung</h2>
+            <p>Wähle die Figur für die Umwandlung.</p>
+            <div class="promotion-choices">
+              <button type="button" data-promotion="q" aria-label="Dame wählen">♕</button>
+              <button type="button" data-promotion="r" aria-label="Turm wählen">♖</button>
+              <button type="button" data-promotion="b" aria-label="Läufer wählen">♗</button>
+              <button type="button" data-promotion="n" aria-label="Springer wählen">♘</button>
+            </div>
+            <button type="button" class="promotion-cancel" id="promotion-cancel">Abbrechen</button>
+          </dialog>
         </section>
 
         <aside class="game-side-column">
