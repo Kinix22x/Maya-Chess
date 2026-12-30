@@ -183,6 +183,15 @@ try {
   assert.notEqual(await page.locator('#eval-white-score').innerText(), '—', 'The Maia WDL evaluation bar should receive a model evaluation');
   assert.match(await page.locator('#current-turn').innerText(), /Partie beendet/, 'The live board should show the final position after the simulation game');
   assert.ok(await page.locator('#eval-white').evaluate(el => Number.parseFloat(el.style.height) >= 0), 'The White evaluation segment should render');
+  assert.equal(await page.locator('#archive-game-list [data-game-id]').count(), 1, 'The archived opening should list its saved game');
+  assert.equal(await page.locator('#archive-opening').inputValue(), 'italian', 'The archive should select the opening with saved games');
+  await page.locator('#average-game').click();
+  assert.match(await page.locator('#archive-title').innerText(), /Durchschnittspartie/, 'The representative average game should be generated');
+  assert.ok(await page.locator('#archive-board .simulation-square').count() === 64, 'The archive board should render 64 squares');
+  await page.locator('#archive-end').click();
+  assert.match(await page.locator('#archive-position').innerText(), /Zug/, 'Archive move navigation should work');
+  await page.locator('#archive-game-list [data-game-id]').first().click();
+  assert.match(await page.locator('#archive-title').innerText(), /Partie 1/, 'An individual archived game should be playable');
   assert.deepEqual(pageErrors, [], `Simulation browser runtime errors: ${pageErrors.join('; ')}`);
   console.log('PASS: mobile Chromium verified real Maia play, cached loading, custom openings, save/load, undo, and a complete Maia-vs-Maia opening-simulation game.');
 } finally {
