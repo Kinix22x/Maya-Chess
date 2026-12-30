@@ -31,12 +31,16 @@ export const getSetup = () => {
 export const saveSetup = value => writeJSON(KEYS.setup, value);
 export const getCustomOpenings = () => {
   const value = readJSON(KEYS.openings, []);
-  return Array.isArray(value) ? value : [];
+  return Array.isArray(value)
+    ? value.filter(item => item && typeof item === 'object' && !Array.isArray(item) && typeof item.id === 'string' && typeof item.name === 'string')
+    : [];
 };
 export const saveCustomOpenings = value => writeJSON(KEYS.openings, value);
 export const getSavedGames = () => {
   const value = readJSON(KEYS.games, []);
-  return Array.isArray(value) ? value : [];
+  return Array.isArray(value)
+    ? value.filter(item => item && typeof item === 'object' && !Array.isArray(item) && typeof item.id === 'string' && typeof item.pgn === 'string')
+    : [];
 };
 
 export function saveSavedGame(game) {
