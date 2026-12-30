@@ -18,6 +18,18 @@ export const MAIA_CONFIG = Object.freeze({
     })
   }),
   cacheName: 'maia-chess-engine-v1',
-  elo: Object.freeze({ min: 600, max: 2600, step: 100 }),
+  // Approximate cross-platform mapping: Chess.com Rapid display rating -> Maia model rating.
+  // The conversion is provisional and based on a small linked-player comparison sample.
+  elo: Object.freeze({ min: 600, max: 2200, step: 200 }),
+  chessComRapidToMaia: Object.freeze({
+    600: 1000, 800: 1200, 1000: 1300, 1200: 1500, 1400: 1600,
+    1600: 1800, 1800: 1900, 2000: 2100, 2200: 2200
+  }),
   sampling: Object.freeze({ temperature: 1.0, topP: 1.0 })
 });
+
+export function toMaiaElo(chessComRapidElo) {
+  const mapped = MAIA_CONFIG.chessComRapidToMaia[chessComRapidElo];
+  if (!Number.isInteger(mapped)) throw new Error('Für diese Chess.com-Rapid-Elo gibt es keine Maia-Zuordnung.');
+  return mapped;
+}
