@@ -73,6 +73,7 @@ async function verifiedBytes(asset, label) {
     if (cache) await cache.delete(asset.url);
     throw new Error(`${label}: falsche Dateigröße (${offset} statt ${asset.bytes} Bytes).`);
   }
+  reportDownload(label, offset);
 
   progress('verify', `${label}: Prüfsumme wird kontrolliert …`, null, null, label);
   const hash = await sha256(bytes);
