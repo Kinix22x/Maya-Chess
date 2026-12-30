@@ -595,7 +595,7 @@ async function executeRun() {
         await commitCompletedGame(nextRun, game);
         currentRun = nextRun;
         renderRun();
-        renderCurrentGame(new Chess(), opening.name, gameNumber, 'Partie beendet: ' + gameResult.result + ' · ' + gameResult.termination);
+        // playGame already rendered the final board and Maia WDL evaluation.
         if (pauseRequested) break;
       }
       if (pauseRequested) break;
