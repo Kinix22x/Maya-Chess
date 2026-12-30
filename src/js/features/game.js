@@ -1,6 +1,6 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { getSetup, getSavedGames, saveSavedGame, deleteSavedGame } from '../storage.js';
-import { MAIA_CONFIG } from '../engine/maia-config.js';
+import { MAIA_CONFIG, toMaiaElo } from '../engine/maia-config.js';
 import { MaiaClient } from '../engine/maia-client.js';
 import { chooseMaiaMove } from '../engine/maia-core.js';
 
@@ -11,18 +11,19 @@ const PIECES = {
 };
 
 const storedSetup = getSetup() || {};
-const storedElo = Number(storedSetup.elo);
+const storedElo = Number(storedSetup.chessComRapidElo ?? storedSetup.elo);
 let setup = {
   ...storedSetup,
   side: ['white', 'black', 'random'].includes(storedSetup.side) ? storedSetup.side : 'white',
-  elo: Number.isInteger(storedElo) && storedElo >= 600 && storedElo <= 2600 && storedElo % 100 === 0
+  elo: Number.isInteger(storedElo) && Object.hasOwn(MAIA_CONFIG.chessComRapidToMaia, storedElo)
     ? storedElo
     : 1200,
   openingName: typeof storedSetup.openingName === 'string' ? storedSetup.openingName : 'Standard',
   openingMoves: typeof storedSetup.openingMoves === 'string' ? storedSetup.openingMoves : ''
 };
 let playerColor = setup.side === 'black' ? 'b' : setup.side === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : 'w';
-let elo = setup.elo;
+const chessComRapidElo = setup.elo;
+let elo = toMaiaElo(chessComRapidElo);
 let chess = new Chess();
 let openingPlyCount = 0;
 let selectedSquare = null;
@@ -203,8 +204,10 @@ function makeHeaders() {
     'Event', 'Maia Chess',
     'White', playerColor === 'w' ? 'Du' : 'Maia',
     'Black', playerColor === 'b' ? 'Du' : 'Maia',
-    'WhiteElo', playerColor === 'w' ? '?' : String(elo),
-    'BlackElo', playerColor === 'b' ? '?' : String(elo)
+    'WhiteElo', playerColor === 'w' ? '?' : String(chessComRapidElo),
+    'BlackElo', playerColor === 'b' ? '?' : String(chessComRapidElo),
+    'MaiaInputElo', String(elo),
+    'TimeControl', 'Rapid rating mapping (approximate)'
   );
 }
 
@@ -223,6 +226,8 @@ function saveCurrentGame() {
     updatedAt: now,
     pgn: chess.pgn(),
     elo,
+    chessComRapidElo,
+    maiaElo: elo,
     playerColor,
     openingName: setup.openingName || 'Standard',
     moveCount: history.length
@@ -389,14 +394,15 @@ $('#load-game').addEventListener('click', () => {
     replacement.loadPgn(saved.pgn);
     chess = replacement;
     playerColor = saved.playerColor === 'b' ? 'b' : 'w';
-    const savedElo = Number(saved.elo);
-    if (Number.isInteger(savedElo) && savedElo >= 600 && savedElo <= 2600 && savedElo % 100 === 0) {
-      elo = savedElo;
+    const savedRapidElo = Number(saved.chessComRapidElo);
+    if (Number.isInteger(savedRapidElo) && Object.hasOwn(MAIA_CONFIG.chessComRapidToMaia, savedRapidElo)) {
+      elo = toMaiaElo(savedRapidElo);
     }
     openingPlyCount = 0;
     currentGameId = saved.id;
     setup = { ...setup, openingName: saved.openingName || 'Gespeicherte Partie' };
-    $('#opponent-elo').textContent = elo;
+    $('#opponent-elo').textContent = chessComRapidElo + ' Rapid';
+    $('#maia-input-elo').textContent = elo;
     $('#player-side').textContent = playerColor === 'w' ? 'Weiß' : 'Schwarz';
     $('#opening-name').textContent = saved.openingName || 'Gespeicherte Partie';
     selectedSquare = null;
@@ -425,7 +431,8 @@ $('#retry-engine').addEventListener('click', () => {
   if (chess.turn() !== playerColor) maybeMaiaMove();
 });
 
-$('#opponent-elo').textContent = elo;
+$('#opponent-elo').textContent = chessComRapidElo + ' Rapid';
+$('#maia-input-elo').textContent = elo;
 $('#player-side').textContent = playerColor === 'w' ? 'Weiß' : 'Schwarz';
 $('#opening-name').textContent = setup.openingName || 'Standard';
 renderAll();
