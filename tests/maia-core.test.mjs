@@ -1,9 +1,27 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { encodeHistory, mirrorUciMove, maiaMoveIndex, chooseMaiaMove } from '../src/js/engine/maia-core.js';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const BLACK_TO_MOVE = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 1';
+
+const GOLDEN_HISTORY = [
+  'r3rk2/1p1n1ppQ/p3p3/4q1N1/7P/8/PP3PP1/3R2K1 b - h3 0 22',
+  'r3rk2/1p3ppQ/p3pn2/4q1N1/7P/8/PP3PP1/3R2K1 w - - 1 23',
+  'r3rk1Q/1p3pp1/p3pn2/4q1N1/7P/8/PP3PP1/3R2K1 b - - 2 23',
+  'r3rknQ/1p3pp1/p3p3/4q1N1/7P/8/PP3PP1/3R2K1 w - - 3 24',
+  'r3rknQ/1p1R1pp1/p3p3/4q1N1/7P/8/PP3PP1/6K1 b - - 4 24',
+  'r4knQ/1p1Rrpp1/p3p3/4q1N1/7P/8/PP3PP1/6K1 w - - 5 25',
+  'r4knQ/1p1RrppN/p3p3/4q3/7P/8/PP3PP1/6K1 b - - 6 25',
+  'r3k1nQ/1p1RrppN/p3p3/4q3/7P/8/PP3PP1/6K1 w - - 7 26'
+];
+
+function tensorHash(tokens) {
+  return createHash('sha256')
+    .update(Buffer.from(tokens.buffer, tokens.byteOffset, tokens.byteLength))
+    .digest('hex');
+}
 
 test('Maia encoder returns the expected 64 x 97 float tensor', () => {
   const tokens = encodeHistory([START]);
@@ -80,4 +98,14 @@ test('Maia sampling maps black-to-move legal moves through rank mirroring', () =
   const move = chooseMaiaMove(chess, logits, { temperature: 0 });
   assert.equal(move.from, 'e7');
   assert.equal(move.to, 'e5');
+});
+
+test('Maia FEN encoder matches upstream 5M history golden fixture SHA-256', () => {
+  const tokens = encodeHistory(GOLDEN_HISTORY, true);
+  assert.equal(tensorHash(tokens), 'c4ff440a8d0a1324d12017b307bf0f22485e79ae68f03da61b4880884ddf5a9e');
+});
+
+test('Maia FEN encoder matches upstream 5M current-position golden fixture SHA-256', () => {
+  const tokens = encodeHistory(GOLDEN_HISTORY, false);
+  assert.equal(tensorHash(tokens), 'bb8e6645cead270e850b15b36847bb772970426d6cae36c4c26e2befcf3346db');
 });
