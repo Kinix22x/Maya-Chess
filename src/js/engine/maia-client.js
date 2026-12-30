@@ -92,11 +92,26 @@ export class MaiaClient {
   async initializePool() {
     try {
       // The first worker downloads and verifies assets into CacheStorage. Starting
-      // the remaining sessions afterwards avoids duplicate first-run downloads.
+      // remaining sessions afterwards avoids duplicate first-run downloads.
       for (let index = 0; index < this.workerCount; index++) {
         const state = { index, worker: null, pending: new Map(), ready: false };
         this.workerStates.push(state);
-        await this.startWorker(state);
+        try {
+          await this.startWorker(state);
+        } catch (error) {
+          state.worker?.terminate();
+          this.workerStates.pop();
+          // Keep the already validated sessions alive if the device cannot
+          // allocate another model copy. A single working session is mandatory.
+          if (this.workerStates.length === 0) throw error;
+          this.workerCount = this.workerStates.length;
+          this.onProgress({
+            stage: 'fallback',
+            message: 'Geräteressourcen begrenzen den Maia-Pool auf ' +
+              this.workerCount + ' Sitzung(en). Die Simulation läuft mit weniger Sitzungen weiter.'
+          });
+          break;
+        }
       }
       this.ready = true;
     } catch (error) {
