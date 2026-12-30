@@ -99,12 +99,13 @@ async function initialize() {
   }
 
   // WASM threads require cross-origin isolation (SharedArrayBuffer).
-  // Use a conservative device-aware cap to avoid overheating or starving the UI on phones.
+  // High-performance mobile devices may use up to four workers; cap by the
+  // browser-reported core count to avoid creating more workers than CPUs.
   const isolated = self.crossOriginIsolated === true && typeof SharedArrayBuffer !== 'undefined';
   const cores = Math.max(1, Number(navigator.hardwareConcurrency) || 2);
   const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
-  const threadLimit = mobile ? 2 : 4;
-  const wasmThreads = isolated ? Math.max(1, Math.min(threadLimit, Math.floor(cores / 2))) : 1;
+  const threadLimit = mobile ? 4 : 4;
+  const wasmThreads = isolated ? Math.max(1, Math.min(threadLimit, cores)) : 1;
   ort.env.wasm.numThreads = wasmThreads;
   ort.env.wasm.proxy = false;
   const boundedLoader = new URL('./ort-5m-256m.mjs', import.meta.url);
