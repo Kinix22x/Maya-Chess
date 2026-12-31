@@ -13,6 +13,17 @@ export function classifyCentipawnLoss(loss) {
     value < 120 ? 'Ungenauigkeit' : value < 250 ? 'Fehler' : 'Patzer';
 }
 
+export function centipawnLossFromSideToMoveScores(beforeCp, afterCp) {
+  const before = Number(beforeCp);
+  const after = Number(afterCp);
+  if (!Number.isFinite(before) || !Number.isFinite(after)) {
+    throw new TypeError('Stockfish scores must be finite numbers.');
+  }
+  // UCI scores are from the side-to-move perspective. After a move,
+  // the opponent is to move, so add the two side-to-move scores.
+  return Math.max(0, before + after);
+}
+
 export class StockfishClient {
   constructor({ onInfo = () => {}, onReady = () => {}, onError = () => {} } = {}) {
     this.onInfo = onInfo;
@@ -132,9 +143,9 @@ export class StockfishClient {
       onProgress({ completed: index + 1, total: positions.length, depth: result.depth });
     }
     const moveResults = moves.map((move, index) => {
-      const moverBest = evaluations[index];
-      const moverAfter = -evaluations[index + 1];
-      const centipawnLoss = Math.max(0, moverBest - moverAfter);
+      const centipawnLoss = centipawnLossFromSideToMoveScores(
+        evaluations[index], evaluations[index + 1]
+      );
       const accuracy = accuracyFromCentipawnLoss(centipawnLoss);
       const classification = classifyCentipawnLoss(centipawnLoss);
       return { ply: index + 1, san: move.san, color: move.color, centipawnLoss, accuracy, classification };
