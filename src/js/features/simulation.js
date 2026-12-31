@@ -3,7 +3,7 @@ import { BUILTIN_OPENINGS } from '../opening-data.js';
 import { getCustomOpenings } from '../storage.js';
 import { MAIA_CONFIG, toMaiaElo } from '../engine/maia-config.js';
 import { MaiaClient, chooseEnginePoolConfig } from '../engine/maia-client.js';
-import { chooseMaiaMove, maiaWdlForWhite } from '../engine/maia-core.js';
+import { maiaWdlForWhite } from '../engine/maia-core.js';
 import { nextWhiteOpeningMove, advanceOpeningLine } from './opening-line.js';
 
 const $ = selector => document.querySelector(selector);
@@ -488,7 +488,11 @@ async function playGame(opening, gameNumber, elo, seed, speedMode = 'live') {
       const prediction = await engine.predict({
         fenHistory: makeFenHistory(chess),
         elo,
-        useHistory: false
+        useHistory: false,
+        legalMoves: chess.moves({ verbose: true }),
+        blackToMove: chess.turn() === 'b',
+        sampling: MAIA_CONFIG.sampling,
+        randomValue: random()
       });
       inferenceCount += 1;
       inferenceDurationMs += Number.isFinite(prediction.roundTripMs)
@@ -501,10 +505,7 @@ async function playGame(opening, gameNumber, elo, seed, speedMode = 'live') {
       if (speedMode === 'live' || (speedMode === 'turbo' && nextPly % 8 === 0)) {
         latestEvaluation = maiaWdlForWhite(prediction.values, chess.turn());
       }
-      const move = chooseMaiaMove(chess, prediction.policy, {
-        ...MAIA_CONFIG.sampling,
-        random
-      });
+      const move = prediction.move;
       if (!move) break;
       const request = { from: move.from, to: move.to };
       if (move.promotion) request.promotion = move.promotion;
