@@ -83,7 +83,7 @@ if (panel) {
     if (detail.pgn) latestPgn = detail.pgn;
     button.disabled = !latestPgn || busy;
     if (liveFen && !detail.gameOver && !busy) {
-      ensureEngine().analyseFen(liveFen, 10).then(result => renderScore(result.scoreCp)).catch(() => {});
+      ensureEngine().analyseFen(liveFen, 10).then(result => renderScore(liveFen.split(' ')[1] === 'w' ? result.scoreCp : -result.scoreCp)).catch(() => {});
       status.textContent = 'Live-Bewertung durch Stockfish…';
     }
     if (detail.gameOver && latestPgn) analyse(latestPgn);
