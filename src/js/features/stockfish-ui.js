@@ -30,6 +30,24 @@ if (panel) {
     score.textContent = (cp > 0 ? '+' : '') + (cp / 100).toFixed(2);
   }
 
+  async function refreshLiveEvaluation() {
+    if (liveAnalysisBusy || !pendingLiveFen) return;
+    liveAnalysisBusy = true;
+    try {
+      while (pendingLiveFen) {
+        const fen = pendingLiveFen;
+        pendingLiveFen = '';
+        const result = await ensureEngine().analyseFen(fen, 10);
+        if (fen === liveFen) renderScore(fen.split(' ')[1] === 'w' ? result.scoreCp : -result.scoreCp);
+      }
+    } catch (error) {
+      status.textContent = 'Live-Bewertung nicht verfügbar: ' + error.message;
+    } finally {
+      liveAnalysisBusy = false;
+      if (pendingLiveFen) refreshLiveEvaluation();
+    }
+  }
+
   async function analyse(pgn) {
     if (!pgn || busy) return;
     busy = true;
