@@ -23,11 +23,19 @@ export class StockfishClient {
     this.pending = null;
     this.queue = Promise.resolve();
     this.worker.addEventListener('message', event => this.handleLine(String(event.data)));
-    this.worker.addEventListener('error', event => {
-      const error = new Error(event.message || 'Stockfish konnte nicht gestartet werden.');
-      this.pending?.reject(error);
-      this.pending = null;
+    const failWorker = error => {
+      if (this.pending) {
+        clearTimeout(this.pending.timer);
+        this.pending.reject(error);
+        this.pending = null;
+      }
       this.onError(error);
+    };
+    this.worker.addEventListener('error', event => {
+      failWorker(new Error(event.message || 'Stockfish konnte nicht gestartet werden.'));
+    });
+    this.worker.addEventListener('messageerror', () => {
+      failWorker(new Error('Stockfish-Antwort konnte nicht gelesen werden.'));
     });
     this.worker.postMessage('uci');
   }
