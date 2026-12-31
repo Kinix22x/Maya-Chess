@@ -14,6 +14,8 @@ if (panel) {
   let pendingLiveFen = '';
   let liveBusy = false;
   let analysisBusy = false;
+  let activeAnalysisPgn = '';
+  let queuedPgn = '';
 
   function ensureEngine() {
     if (engine) return engine;
@@ -53,10 +55,12 @@ if (panel) {
   async function analyse(pgn) {
     if (!pgn) return;
     if (analysisBusy) {
+      if (pgn !== activeAnalysisPgn) queuedPgn = pgn;
       latestPgn = pgn;
       return;
     }
     analysisBusy = true;
+    activeAnalysisPgn = pgn;
     latestPgn = pgn;
     button.disabled = true;
     report.replaceChildren();
@@ -66,7 +70,8 @@ if (panel) {
       const result = await ensureEngine().analysePgn(pgn, {
         depth: 10,
         onProgress: item => {
-          progress.textContent = Math.round(item.completed / item.total * 100) + ' %';
+          progress.textContent = item.completed + ' / ' + item.total + ' Stellungen · ' +
+            Math.round(item.completed / item.total * 100) + ' %';
         }
       });
       const heading = document.createElement('p');
@@ -100,7 +105,11 @@ if (panel) {
       status.textContent = 'Analyse fehlgeschlagen: ' + error.message;
     } finally {
       analysisBusy = false;
+      activeAnalysisPgn = '';
       button.disabled = !latestPgn;
+      const nextPgn = queuedPgn;
+      queuedPgn = '';
+      if (nextPgn && nextPgn !== pgn) analyse(nextPgn);
     }
   }
 
