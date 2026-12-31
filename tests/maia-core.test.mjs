@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { encodeHistory, mirrorUciMove, maiaMoveIndex, chooseMaiaMove } from '../src/js/engine/maia-core.js';
+import { encodeHistory, mirrorUciMove, maiaMoveIndex, chooseMaiaMove, chooseMaiaMoveFromLegalMoves } from '../src/js/engine/maia-core.js';
 import { nextWhiteOpeningMove, advanceOpeningLine } from '../src/js/features/opening-line.js';
 import { chooseEnginePoolConfig, selectLeastQueuedWorker } from '../src/js/engine/maia-client.js';
 
@@ -115,6 +115,43 @@ test('Maia sampling can only return a move provided by the legal move generator'
   const move = chooseMaiaMove(chess, logits, { temperature: 0 });
   assert.equal(move.from, 'e2');
   assert.equal(move.to, 'e4');
+});
+
+test('worker-side legal-move sampling matches main-thread sampling exactly', () => {
+  const chess = {
+    turn: () => 'w',
+    moves: () => [
+      { from: 'e2', to: 'e4', san: 'e4' },
+      { from: 'd2', to: 'd4', san: 'd4' },
+      { from: 'g1', to: 'f3', san: 'Nf3' }
+    ]
+  };
+  const logits = new Float32Array(4352).fill(-100);
+  logits[maiaMoveIndex('e2e4')] = 2.5;
+  logits[maiaMoveIndex('d2d4')] = 1.5;
+  logits[maiaMoveIndex('g1f3')] = 0.5;
+  const options = { temperature: 1, topP: 1, random: () => 0.42 };
+  const expected = chooseMaiaMove(chess, logits, options);
+  const actual = chooseMaiaMoveFromLegalMoves(
+    chess.moves({ verbose: true }),
+    chess.turn() === 'b',
+    logits,
+    options
+  );
+  assert.deepEqual(actual, expected);
+});
+
+test('worker-side legal-move sampling preserves black move mirroring', () => {
+  const legalMoves = [
+    { from: 'e7', to: 'e5', san: 'e5' },
+    { from: 'd7', to: 'd5', san: 'd5' }
+  ];
+  const logits = new Float32Array(4352).fill(-100);
+  logits[maiaMoveIndex('e7e5', true)] = 20;
+  logits[maiaMoveIndex('d7d5', true)] = -2;
+  const move = chooseMaiaMoveFromLegalMoves(legalMoves, true, logits, { temperature: 0 });
+  assert.equal(move.from, 'e7');
+  assert.equal(move.to, 'e5');
 });
 
 test('Maia sampling returns null when there are no legal moves', () => {
