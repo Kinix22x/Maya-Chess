@@ -110,7 +110,8 @@ export class StockfishClient {
         inaccuracies: own.filter(item => item.classification === 'Ungenauigkeit').length
       };
     };
-    const finalWhiteCp = game.turn() === 'w' ? evaluations.at(-1) : -evaluations.at(-1);\n    return { moves: moveResults, white: byColor('w'), black: byColor('b'), finalCp: finalWhiteCp, evaluations };
+    const finalWhiteCp = game.turn() === 'w' ? evaluations.at(-1) : -evaluations.at(-1);
+    return { moves: moveResults, white: byColor('w'), black: byColor('b'), finalCp: finalWhiteCp, evaluations };
   }
 
   destroy() { this.worker.terminate(); }
