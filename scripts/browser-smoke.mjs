@@ -9,6 +9,24 @@ try {
     viewport: { width: 390, height: 844 },
     deviceScaleFactor: 1
   });
+  // GitHub Actions runners may not reach third-party CDNs from Chromium workers.
+  // Provide a tiny UCI-compatible test double for the Stockfish loader only;
+  // actual Stockfish inference remains a separate production-browser check.
+  await context.route('https://cdn.jsdelivr.net/npm/stockfish@19.0.2/bin/stockfish-19-lite-single.js', route =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/javascript',
+      body: `self.onmessage = event => {
+        const command = String(event.data || '');
+        if (command === 'uci') self.postMessage('uciok');
+        else if (command === 'isready') self.postMessage('readyok');
+        else if (command.startsWith('go ')) {
+          self.postMessage('info depth 10 score cp 0');
+          self.postMessage('bestmove 0000');
+        }
+      };`
+    })
+  );
   await context.addInitScript(() => {
     if (!localStorage.getItem('maiaChess.setup.v1')) {
       localStorage.setItem('maiaChess.setup.v1', JSON.stringify({
