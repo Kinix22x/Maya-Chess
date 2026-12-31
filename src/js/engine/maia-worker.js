@@ -181,8 +181,11 @@ async function predict(id, args) {
   try {
     const started = performance.now();
     outputs = await session.run(feeds, ['move_logits', 'value_logits']);
-    const policy = new Float32Array(await outputs.move_logits.getData());
-    const values = new Float32Array(await outputs.value_logits.getData());
+    const policyData = await outputs.move_logits.getData();
+    const valueData = await outputs.value_logits.getData();
+    // ORT already returns typed arrays. Reuse them while the output tensors are alive.
+    const policy = policyData instanceof Float32Array ? policyData : new Float32Array(policyData);
+    const values = valueData instanceof Float32Array ? valueData : new Float32Array(valueData);
 
     if (policy.length !== 4352 || values.length !== 3 ||
         !policy.every(Number.isFinite) || !values.every(Number.isFinite)) {
@@ -196,7 +199,7 @@ async function predict(id, args) {
       elapsedMs: performance.now() - started
     };
     if (Array.isArray(args.legalMoves)) {
-      response.move = chooseMaiaMoveFromLegalMoves(
+      const selected = chooseMaiaMoveFromLegalMoves(
         args.legalMoves,
         args.blackToMove === true,
         policy,
@@ -206,6 +209,11 @@ async function predict(id, args) {
           random: () => args.randomValue
         }
       );
+      response.move = selected ? {
+        from: selected.from,
+        to: selected.to,
+        ...(selected.promotion ? { promotion: selected.promotion } : {})
+      } : null;
       self.postMessage(response, [values.buffer]);
     } else {
       response.policy = policy;
