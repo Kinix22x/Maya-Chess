@@ -489,7 +489,7 @@ async function playGame(opening, gameNumber, elo, seed, speedMode = 'live') {
         fenHistory: makeFenHistory(chess),
         elo,
         useHistory: false,
-        legalMoves: chess.moves({ verbose: true }),
+        legalMoves: chess.moves({ verbose: true }).map(({ from, to, promotion }) => ({ from, to, promotion })),
         blackToMove: chess.turn() === 'b',
         sampling: MAIA_CONFIG.sampling,
         randomValue: random()
