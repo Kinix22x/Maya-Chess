@@ -77,6 +77,35 @@ try {
   const boardAfterMaia = await page.locator('#chess-board').innerText();
   assert.ok(boardAfterMaia.trim().length > 0, 'The board should remain rendered after Maia replies');
 
+  // Exercise the Stockfish game-analysis UI with a deterministic UCI test worker.
+  // This validates PGN replay, queued analysis, progress and report rendering,
+  // but does not benchmark or validate the real Stockfish engine strength.
+  await page.waitForFunction(
+    () => document.querySelector('[data-sf-score]')?.textContent.trim() !== '—',
+    undefined,
+    { timeout: 30000 }
+  );
+  await page.evaluate(() => {
+    document.dispatchEvent(new CustomEvent('maya:live-position', {
+      detail: {
+        fen: 'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3',
+        pgn: '1. e4 e5 2. Nf3 Nc6',
+        gameOver: true
+      }
+    }));
+  });
+  await page.waitForFunction(
+    () => document.querySelector('[data-sf-status]')?.textContent.includes('Analyse abgeschlossen'),
+    undefined,
+    { timeout: 30000 }
+  );
+  assert.match(await page.locator('[data-sf-report]').innerText(), /Weiß:.*Schwarz:/s,
+    'The Stockfish report should include both players');
+  assert.equal(await page.locator('.sf-move-row').count(), 4,
+    'The Stockfish report should include one row for each PGN move');
+  assert.match(await page.locator('[data-sf-progress]').innerText(), /5 \/ 5 Stellungen/,
+    'Stockfish analysis progress should reach all replayed positions');
+
   console.log('Saving and restoring the browser game…');
   await page.locator('#save-game').click();
   const savedCount = await page.evaluate(() => JSON.parse(localStorage.getItem('maiaChess.games.v1') || '[]').length);
