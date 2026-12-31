@@ -47,12 +47,16 @@ function writeFenFrames(tokens, fen, frames) {
  * With history disabled, one FEN is parsed once and copied into all eight frames.
  * With history enabled, the most recent eight frames are encoded separately.
  */
-export function encodeHistory(positions, useHistory = false) {
+export function encodeHistory(positions, useHistory = false, output = null) {
   if (!Array.isArray(positions) || positions.length === 0) {
     throw new Error('Maia needs at least one FEN position.');
   }
 
-  const tokens = new Float32Array(64 * 97);
+  const tokens = output ?? new Float32Array(64 * 97);
+  if (!(tokens instanceof Float32Array) || tokens.length !== 64 * 97) {
+    throw new Error('Maia encoder output must be a 64 x 97 Float32Array.');
+  }
+  tokens.fill(0);
   if (!useHistory) {
     writeFenFrames(tokens, positions[positions.length - 1], [0, 1, 2, 3, 4, 5, 6, 7]);
     return tokens;

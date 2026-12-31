@@ -64,6 +64,16 @@ test('history-disabled fast path is byte-identical to eight repeated history fra
   assert.deepEqual(encodeHistory([START], false), encodeHistory([START], true));
 });
 
+test('reusable Maia encoder output is overwritten in place without changing bytes', () => {
+  const output = new Float32Array(64 * 97).fill(7);
+  const returned = encodeHistory([START], false, output);
+  assert.equal(returned, output);
+  assert.deepEqual(returned, encodeHistory([START], false));
+  output.fill(9);
+  encodeHistory([BLACK_TO_MOVE], false, output);
+  assert.deepEqual(output, encodeHistory([BLACK_TO_MOVE], false));
+});
+
 test('black-to-move encoding rotates ranks and swaps piece ownership channels', () => {
   const tokens = encodeHistory([BLACK_TO_MOVE]);
   assert.equal(tokens[3], 1); // Black rook on a8 becomes own rook at oriented a1.

@@ -7,6 +7,7 @@ let session = null;
 let ort = null;
 let initialization = null;
 let predictionQueue = Promise.resolve();
+let reusableFeeds = null;
 const downloadProgress = new Map();
 const downloadTotal = MAIA_CONFIG.model.bytes + MAIA_CONFIG.runtime.wasm.bytes;
 
@@ -117,7 +118,7 @@ async function initialize({ threadsPerWorker = 1 } = {}) {
     executionProviders: ['wasm'],
     graphOptimizationLevel: 'all',
     executionMode: 'sequential',
-    enableMemPattern: false
+    enableMemPattern: true
   });
 
   if (!session.inputNames.includes('tokens') ||
@@ -128,15 +129,23 @@ async function initialize({ threadsPerWorker = 1 } = {}) {
     throw new Error('Das Maia-Modell hat eine unerwartete Ein-/Ausgabestruktur.');
   }
 
+  // Allocate fixed-shape input tensors once per session and reuse their backing
+  // arrays for every inference. Maia-3 uses static [1,64,97] and [1] inputs.
+  const tokenBuffer = new Float32Array(64 * 97);
+  const selfEloBuffer = new BigInt64Array([1200n]);
+  const opponentEloBuffer = new BigInt64Array([1200n]);
+  reusableFeeds = {
+    tokens: new ort.Tensor('float32', tokenBuffer, [1, 64, 97]),
+    self_elo: new ort.Tensor('int64', selfEloBuffer, [1]),
+    opponent_elo: new ort.Tensor('int64', opponentEloBuffer, [1])
+  };
+
   // Verify a real forward pass before exposing the engine as ready.
   progress('self-test', 'Maia-3 5M führt einen kurzen Modelltest aus …');
-  const probeFeeds = {
-    tokens: new ort.Tensor('float32', encodeHistory([
-      'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
-    ]), [1, 64, 97]),
-    self_elo: new ort.Tensor('int64', new BigInt64Array([1200n]), [1]),
-    opponent_elo: new ort.Tensor('int64', new BigInt64Array([1200n]), [1])
-  };
+  const probeFeeds = reusableFeeds;
+  encodeHistory([
+    'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
+  ], false, tokenBuffer);
   let probeOutputs = null;
   try {
     probeOutputs = await session.run(probeFeeds, ['move_logits', 'value_logits']);
@@ -148,7 +157,7 @@ async function initialize({ threadsPerWorker = 1 } = {}) {
     }
   } finally {
     for (const tensor of Object.values(probeOutputs || {})) tensor.dispose?.();
-    for (const tensor of Object.values(probeFeeds)) tensor.dispose?.();
+    // Reusable input tensors remain alive for the lifetime of this session.
   }
 
   progress('ready', 'Maia-3 5M ist bereit.');
@@ -162,12 +171,11 @@ async function predict(id, args) {
     throw new Error('Ungültige Maia-Elo-Einstellung.');
   }
 
-  const tokens = encodeHistory(args.fenHistory, Boolean(args.useHistory));
-  const feeds = {
-    tokens: new ort.Tensor('float32', tokens, [1, 64, 97]),
-    self_elo: new ort.Tensor('int64', new BigInt64Array([BigInt(elo)]), [1]),
-    opponent_elo: new ort.Tensor('int64', new BigInt64Array([BigInt(elo)]), [1])
-  };
+  if (!reusableFeeds) throw new Error('Maia-Eingabetensoren sind nicht initialisiert.');
+  encodeHistory(args.fenHistory, Boolean(args.useHistory), reusableFeeds.tokens.data);
+  reusableFeeds.self_elo.data[0] = BigInt(elo);
+  reusableFeeds.opponent_elo.data[0] = BigInt(elo);
+  const feeds = reusableFeeds;
 
   let outputs = null;
   try {
@@ -190,7 +198,6 @@ async function predict(id, args) {
     }, [policy.buffer, values.buffer]);
   } finally {
     for (const tensor of Object.values(outputs || {})) tensor.dispose?.();
-    for (const tensor of Object.values(feeds)) tensor.dispose?.();
   }
 }
 
