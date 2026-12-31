@@ -57,6 +57,11 @@
             <button class="button secondary" id="new-game" type="button">Neues Spiel</button>
           </div>
           <p class="board-hint" id="board-hint">Tippe zuerst eine Figur und danach das Zielfeld an.</p>
+          <section class="panel stockfish-panel" data-stockfish-panel>
+            <div class="section-heading"><div><div class="eyebrow">STOCKFISH</div><h2>Stellungsbewertung</h2></div><span class="state-chip" data-sf-score>—</span></div>
+            <div class="sf-eval-track" data-sf-bar></div><div class="sf-eval-meta"><span>Schwarz</span><span>Weiß</span></div>
+            <p class="engine-message" data-sf-status>Stockfish wird bei Bedarf geladen.</p><button class="button secondary full-button" type="button" data-sf-analyse disabled>Partie analysieren</button><p class="sf-progress" data-sf-progress></p><div data-sf-report></div>
+          </section>
           <dialog id="promotion-dialog" class="promotion-dialog" aria-labelledby="promotion-title">
             <h2 id="promotion-title">Bauernumwandlung</h2>
             <p>Wähle die Figur für die Umwandlung.</p>
@@ -104,5 +109,6 @@
     </main>
   </div>
   <script type="module" src="src/js/features/game.js"></script>
+  <script type="module" src="src/js/features/stockfish-ui.js"></script>
 </body>
 </html>
