@@ -9,23 +9,14 @@ try {
     viewport: { width: 390, height: 844 },
     deviceScaleFactor: 1
   });
-  // GitHub Actions runners may not reach third-party CDNs from Chromium workers.
-  // Provide a tiny UCI-compatible test double for the Stockfish loader only;
-  // actual Stockfish inference remains a separate production-browser check.
+  // Run the real pinned Stockfish 19 Lite single-threaded JS + WASM files.
+  // The app still requests its production jsDelivr URLs; CI rewrites only
+  // those two requests to the exact npm package files installed for this run.
   await context.route('https://cdn.jsdelivr.net/npm/stockfish@19.0.2/bin/stockfish-19-lite-single.js', route =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/javascript',
-      body: `self.onmessage = event => {
-        const command = String(event.data || '');
-        if (command === 'uci') self.postMessage('uciok');
-        else if (command === 'isready') self.postMessage('readyok');
-        else if (command.startsWith('go ')) {
-          self.postMessage('info depth 10 score cp 0');
-          self.postMessage('bestmove 0000');
-        }
-      };`
-    })
+    route.continue({ url: `${baseUrl}/node_modules/stockfish/bin/stockfish-19-lite-single.js` })
+  );
+  await context.route('https://cdn.jsdelivr.net/npm/stockfish@19.0.2/bin/stockfish-19-lite-single.wasm', route =>
+    route.continue({ url: `${baseUrl}/node_modules/stockfish/bin/stockfish-19-lite-single.wasm` })
   );
   await context.addInitScript(() => {
     if (!localStorage.getItem('maiaChess.setup.v1')) {
@@ -85,6 +76,10 @@ try {
     undefined,
     { timeout: 30000 }
   );
+  assert.match(await page.locator('[data-sf-status]').innerText(), /Stockfish bereit|Live-Bewertung/,
+    'The real Stockfish worker should complete its UCI handshake');
+  assert.match(await page.locator('[data-sf-score]').innerText(), /[+-]?\\d+\\.\\d+/,
+    'The real Stockfish engine should return a numeric evaluation');
   await page.evaluate(() => {
     document.dispatchEvent(new CustomEvent('maya:live-position', {
       detail: {
