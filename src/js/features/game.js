@@ -2,7 +2,7 @@ import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/ches
 import { getSetup, getSavedGames, saveSavedGame, deleteSavedGame } from '../storage.js';
 import { MAIA_CONFIG, toMaiaElo } from '../engine/maia-config.js';
 import { MaiaClient } from '../engine/maia-client.js';
-import { chooseMaiaMove } from '../engine/maia-core.js';
+
 
 const $ = selector => document.querySelector(selector);
 const PIECES = {
@@ -270,9 +270,17 @@ function maybeMaiaMove() {
   selectedMoves = [];
   renderAll();
 
-  engine.predict({ fenHistory: fenHistory(), elo, useHistory: false }).then(result => {
+  engine.predict({
+    fenHistory: fenHistory(),
+    elo,
+    useHistory: false,
+    legalMoves: chess.moves({ verbose: true }),
+    blackToMove: chess.turn() === 'b',
+    sampling: MAIA_CONFIG.sampling,
+    randomValue: Math.random()
+  }).then(result => {
     if (chess.isGameOver() || chess.turn() === playerColor) return;
-    const move = chooseMaiaMove(chess, result.policy, MAIA_CONFIG.sampling);
+    const move = result.move;
     if (!move) return;
     const request = { from: move.from, to: move.to };
     if (move.promotion) request.promotion = move.promotion;
