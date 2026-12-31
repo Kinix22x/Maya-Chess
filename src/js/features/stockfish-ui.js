@@ -11,7 +11,9 @@ if (panel) {
   let engine;
   let latestPgn = '';
   let liveFen = '';
-  let busy = false;
+  let pendingLiveFen = '';
+  let liveBusy = false;
+  let analysisBusy = false;
 
   function ensureEngine() {
     if (engine) return engine;
@@ -19,7 +21,7 @@ if (panel) {
       onReady: () => { status.textContent = 'Stockfish bereit'; },
       onError: error => { status.textContent = 'Stockfish-Fehler: ' + error.message; }
     });
-    status.textContent = 'Stockfish wird geladen (ca. 2 MB)…';
+    status.textContent = 'Stockfish 19 Lite wird geladen (ca. 2 MB)…';
     return engine;
   }
 
@@ -31,8 +33,8 @@ if (panel) {
   }
 
   async function refreshLiveEvaluation() {
-    if (liveAnalysisBusy || !pendingLiveFen) return;
-    liveAnalysisBusy = true;
+    if (liveBusy || !pendingLiveFen) return;
+    liveBusy = true;
     try {
       while (pendingLiveFen) {
         const fen = pendingLiveFen;
@@ -43,14 +45,19 @@ if (panel) {
     } catch (error) {
       status.textContent = 'Live-Bewertung nicht verfügbar: ' + error.message;
     } finally {
-      liveAnalysisBusy = false;
+      liveBusy = false;
       if (pendingLiveFen) refreshLiveEvaluation();
     }
   }
 
   async function analyse(pgn) {
-    if (!pgn || busy) return;
-    busy = true;
+    if (!pgn) return;
+    if (analysisBusy) {
+      latestPgn = pgn;
+      return;
+    }
+    analysisBusy = true;
+    latestPgn = pgn;
     button.disabled = true;
     report.replaceChildren();
     status.textContent = 'Partie wird mit Stockfish analysiert…';
@@ -70,15 +77,18 @@ if (panel) {
       black.className = 'sf-summary';
       black.textContent = 'Schwarz: ' + result.black.accuracy.toFixed(1) + '% Genauigkeit · ' +
         result.black.inaccuracies + ' Ungenauigkeiten · ' + result.black.mistakes + ' Fehler · ' + result.black.blunders + ' Patzer';
-      report.append(heading, black);
+      const note = document.createElement('p');
+      note.className = 'sf-progress';
+      note.textContent = 'Genauigkeit ist eine vereinfachte Schätzung aus dem Centipawn-Verlust. Eine einzelne Partie ergibt keine seriöse Elo-Messung.';
+      report.append(heading, black, note);
       const table = document.createElement('div');
       table.className = 'sf-move-list';
       for (const move of result.moves) {
         const row = document.createElement('div');
         row.className = 'sf-move-row';
-        const side = move.color === 'w' ? 'W' : 'S';
-        row.textContent = Math.ceil(move.ply / 2) + (move.color === 'w' ? '.' : '…') + ' ' + side + ' ' +
-          move.san + ' — ' + move.classification + ' (' + Math.round(move.centipawnLoss) + ' cp)';
+        row.textContent = Math.ceil(move.ply / 2) + (move.color === 'w' ? '.' : '…') + ' ' +
+          (move.color === 'w' ? 'Weiß' : 'Schwarz') + ' ' + move.san + ' — ' +
+          move.classification + ' (' + Math.round(move.centipawnLoss) + ' cp)';
         if (move.classification === 'Patzer') row.classList.add('sf-blunder');
         else if (move.classification === 'Fehler') row.classList.add('sf-mistake');
         table.append(row);
@@ -89,7 +99,7 @@ if (panel) {
     } catch (error) {
       status.textContent = 'Analyse fehlgeschlagen: ' + error.message;
     } finally {
-      busy = false;
+      analysisBusy = false;
       button.disabled = !latestPgn;
     }
   }
@@ -99,18 +109,20 @@ if (panel) {
     const detail = event.detail || {};
     liveFen = detail.fen || '';
     if (detail.pgn) latestPgn = detail.pgn;
-    button.disabled = !latestPgn || busy;
-    if (liveFen && !detail.gameOver && !busy) {
-      ensureEngine().analyseFen(liveFen, 10).then(result => renderScore(liveFen.split(' ')[1] === 'w' ? result.scoreCp : -result.scoreCp)).catch(() => {});
+    button.disabled = !latestPgn || analysisBusy;
+    if (liveFen && !detail.gameOver && !analysisBusy) {
+      pendingLiveFen = liveFen;
       status.textContent = 'Live-Bewertung durch Stockfish…';
+      refreshLiveEvaluation();
     }
     if (detail.gameOver && latestPgn) analyse(latestPgn);
   });
   document.addEventListener('maya:archive-game-selected', event => {
     latestPgn = event.detail?.pgn || '';
-    button.disabled = !latestPgn || busy;
-    status.textContent = latestPgn ? 'Partie ausgewählt – Analyse starten.' : 'Keine Partie ausgewählt.';
-    progress.textContent = '';
+    button.disabled = !latestPgn || analysisBusy;
     report.replaceChildren();
+    progress.textContent = '';
+    if (latestPgn) analyse(latestPgn);
+    else status.textContent = 'Keine Partie ausgewählt.';
   });
 }
