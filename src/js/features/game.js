@@ -197,6 +197,9 @@ function renderAll() {
   renderBoard();
   renderMoveList();
   updateTurnStatus();
+  document.dispatchEvent(new CustomEvent('maya:live-position', {
+    detail: { fen: chess.fen(), pgn: chess.pgn(), gameOver: chess.isGameOver() }
+  }));
 }
 
 function makeHeaders() {
