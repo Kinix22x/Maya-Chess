@@ -96,7 +96,7 @@ export function maiaMoveIndex(uci, blackToMove = false) {
  * Samples only from chess.js legal moves. Temperature and Top-P are applied
  * after mapping each legal UCI move to the Maia policy vector.
  */
-export function chooseMaiaMove(chess, logits, {
+export function chooseMaiaMoveFromLegalMoves(legalMoves, blackToMove, logits, {
   temperature = 1.0,
   topP = 0.95,
   random = Math.random
@@ -104,11 +104,9 @@ export function chooseMaiaMove(chess, logits, {
   if (!logits || logits.length !== 4352) {
     throw new Error('Maia returned an invalid 4,352-value move policy.');
   }
-
-  const legalMoves = chess.moves({ verbose: true });
+  if (!Array.isArray(legalMoves)) throw new Error('Legal move list is invalid.');
   if (!legalMoves.length) return null;
 
-  const blackToMove = chess.turn() === 'b';
   const scored = legalMoves.map(move => {
     const uci = move.from + move.to + (move.promotion || '');
     const index = maiaMoveIndex(uci, blackToMove);
@@ -146,6 +144,15 @@ export function chooseMaiaMove(chess, logits, {
     if (target <= 0) return item.move;
   }
   return nucleus[nucleus.length - 1].move;
+}
+
+export function chooseMaiaMove(chess, logits, options = {}) {
+  return chooseMaiaMoveFromLegalMoves(
+    chess.moves({ verbose: true }),
+    chess.turn() === 'b',
+    logits,
+    options
+  );
 }
 
 export async function sha256(bytes) {
