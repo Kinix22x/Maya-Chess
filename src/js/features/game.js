@@ -274,7 +274,7 @@ function maybeMaiaMove() {
     fenHistory: fenHistory(),
     elo,
     useHistory: false,
-    legalMoves: chess.moves({ verbose: true }),
+    legalMoves: chess.moves({ verbose: true }).map(({ from, to, promotion }) => ({ from, to, promotion })),
     blackToMove: chess.turn() === 'b',
     sampling: MAIA_CONFIG.sampling,
     randomValue: Math.random()
