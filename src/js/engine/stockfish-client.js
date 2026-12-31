@@ -1,5 +1,18 @@
 const WORKER_URL = new URL('./stockfish-worker.js', import.meta.url);
 
+export function accuracyFromCentipawnLoss(loss) {
+  const value = Number(loss);
+  if (!Number.isFinite(value)) throw new TypeError('Centipawn loss must be a finite number.');
+  return Math.max(0, Math.min(100, 100 * Math.exp(-Math.max(0, value) / 180)));
+}
+
+export function classifyCentipawnLoss(loss) {
+  const value = Number(loss);
+  if (!Number.isFinite(value)) throw new TypeError('Centipawn loss must be a finite number.');
+  return value < 20 ? 'Sehr gut' : value < 60 ? 'Gut' :
+    value < 120 ? 'Ungenauigkeit' : value < 250 ? 'Fehler' : 'Patzer';
+}
+
 export class StockfishClient {
   constructor({ onInfo = () => {}, onReady = () => {}, onError = () => {} } = {}) {
     this.onInfo = onInfo;
@@ -44,6 +57,7 @@ export class StockfishClient {
     }
     if (line.startsWith('bestmove ')) {
       this.pending = null;
+      clearTimeout(task.timer);
       task.resolve({ scoreCp: task.score ?? 0, depth: task.depth ?? 0, bestMove: line.split(/\s+/)[1] });
     }
   }
@@ -62,10 +76,23 @@ export class StockfishClient {
         check();
       });
       return new Promise((resolve, reject) => {
-        this.pending = { resolve, reject, score: null, depth: 0 };
-        this.send('stop');
-        this.send('position fen ' + fen);
-        this.send('go depth ' + depth);
+        const task = { resolve, reject, score: null, depth: 0, timer: null };
+        this.pending = task;
+        task.timer = setTimeout(() => {
+          if (this.pending !== task) return;
+          this.pending = null;
+          try { this.send('stop'); } catch {}
+          reject(new Error('Stockfish hat die Stellungsanalyse nicht rechtzeitig beendet.'));
+        }, 60000);
+        try {
+          this.send('stop');
+          this.send('position fen ' + fen);
+          this.send('go depth ' + depth);
+        } catch (error) {
+          clearTimeout(task.timer);
+          if (this.pending === task) this.pending = null;
+          reject(error);
+        }
       });
     };
     const result = this.queue.then(run);
@@ -94,11 +121,8 @@ export class StockfishClient {
       const moverBest = evaluations[index];
       const moverAfter = -evaluations[index + 1];
       const centipawnLoss = Math.max(0, moverBest - moverAfter);
-      const accuracy = Math.max(0, Math.min(100, 100 * Math.exp(-centipawnLoss / 180)));
-      const classification = centipawnLoss < 20 ? 'Sehr gut' :
-        centipawnLoss < 60 ? 'Gut' :
-        centipawnLoss < 120 ? 'Ungenauigkeit' :
-        centipawnLoss < 250 ? 'Fehler' : 'Patzer';
+      const accuracy = accuracyFromCentipawnLoss(centipawnLoss);
+      const classification = classifyCentipawnLoss(centipawnLoss);
       return { ply: index + 1, san: move.san, color: move.color, centipawnLoss, accuracy, classification };
     });
     const byColor = color => {
