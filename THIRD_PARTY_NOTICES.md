@@ -37,6 +37,6 @@ The runtime WebAssembly binary is downloaded from the version-pinned jsDelivr UR
 
 The chess rules and legal-move generator are provided by [chess.js](https://github.com/jhlywa/chess.js), version 1.4.0, imported from jsDelivr. Copyright Jeff Hlywa and contributors; BSD-2-Clause. A copy of the license is included at `src/js/third-party/chess.js-BSD-2-Clause.txt`.
 
-## Fonts
+## Stockfish.js 19.0.2 Lite single-threaded\n\nThe optional game-analysis engine is Stockfish 19 Lite single-threaded, provided by [Stockfish.js](https://github.com/nmrugg/stockfish.js) and loaded from the version-pinned npm distribution via jsDelivr. The JavaScript engine and WebAssembly binary are licensed under GNU General Public License v3.0 (GPL-3.0). The engine is not bundled in this repository.\n\n## Fonts
 
 The site references DM Sans, DM Mono, and Space Grotesk from Google Fonts. Fonts are not bundled in this repository.
