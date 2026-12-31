@@ -1,7 +1,7 @@
 // Copyright 2026 Mobile Maia contributors.
  // SPDX-License-Identifier: AGPL-3.0-only
 import { MAIA_CONFIG } from './maia-config.js';
-import { encodeHistory, sha256 } from './maia-core.js';
+import { encodeHistory, sha256, chooseMaiaMoveFromLegalMoves } from './maia-core.js';
 
 let session = null;
 let ort = null;
@@ -189,13 +189,28 @@ async function predict(id, args) {
       throw new Error('Maia hat ungültige Ausgabewerte geliefert.');
     }
 
-    self.postMessage({
+    const response = {
       type: 'prediction',
       id,
-      policy,
       values,
       elapsedMs: performance.now() - started
-    }, [policy.buffer, values.buffer]);
+    };
+    if (Array.isArray(args.legalMoves)) {
+      response.move = chooseMaiaMoveFromLegalMoves(
+        args.legalMoves,
+        args.blackToMove === true,
+        policy,
+        {
+          temperature: args.sampling?.temperature,
+          topP: args.sampling?.topP,
+          random: () => args.randomValue
+        }
+      );
+      self.postMessage(response, [values.buffer]);
+    } else {
+      response.policy = policy;
+      self.postMessage(response, [policy.buffer, values.buffer]);
+    }
   } finally {
     for (const tensor of Object.values(outputs || {})) tensor.dispose?.();
   }
