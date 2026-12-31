@@ -107,6 +107,11 @@
             </div>
             <div id="archive-caption" class="evaluation-caption">Die Durchschnittspartie wird aus den häufigsten Zugfortsetzungen aller gespeicherten Partien dieser Eröffnung gebildet.</div>
             <div class="live-moves-panel archive-moves-panel"><div class="eyebrow">ZUGLISTE</div><div id="archive-moves" class="live-moves"></div></div>
+            <section class="panel stockfish-panel" data-stockfish-panel>
+              <div class="section-heading"><div><div class="eyebrow">STOCKFISH-ANALYSE</div><h2>Spielqualität dieser Partie</h2></div><span class="state-chip" data-sf-score>—</span></div>
+              <div class="sf-eval-track" data-sf-bar></div><div class="sf-eval-meta"><span>Schwarz</span><span>Weiß</span></div>
+              <p class="engine-message" data-sf-status>Wähle eine Partie aus und starte die Analyse.</p><button class="button secondary full-button" type="button" data-sf-analyse disabled>Partie analysieren</button><p class="sf-progress" data-sf-progress></p><div data-sf-report></div>
+            </section>
           </div>
         </div>
       </section>
@@ -150,5 +155,6 @@
     </main>
   </div>
   <script type="module" src="src/js/features/simulation.js"></script>
+  <script type="module" src="src/js/features/stockfish-ui.js"></script>
 </body>
 </html>
