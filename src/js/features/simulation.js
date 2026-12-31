@@ -961,6 +961,7 @@ function showArchivedGame(game) {
   try {
     const parsed = new Chess();
     parsed.loadPgn(game.pgn);
+    document.dispatchEvent(new CustomEvent('maya:archive-game-selected', { detail: { pgn: game.pgn } }));
     archiveView = {
       openingId: game.openingId,
       gameId: game.id,
