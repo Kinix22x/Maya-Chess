@@ -21,9 +21,12 @@ export class StockfishClient {
     this.worker = new Worker(WORKER_URL);
     this.ready = false;
     this.pending = null;
+    this.failure = null;
     this.queue = Promise.resolve();
     this.worker.addEventListener('message', event => this.handleLine(String(event.data)));
     const failWorker = error => {
+      if (this.failure) return;
+      this.failure = error;
       if (this.pending) {
         clearTimeout(this.pending.timer);
         this.pending.reject(error);
@@ -74,15 +77,18 @@ export class StockfishClient {
 
   analyseFen(fen, depth = 10) {
     const run = async () => {
+      if (this.failure) throw this.failure;
       if (!this.ready) await new Promise((resolve, reject) => {
         const started = Date.now();
         const check = () => {
-          if (this.ready) resolve();
+          if (this.failure) reject(this.failure);
+          else if (this.ready) resolve();
           else if (Date.now() - started > 20000) reject(new Error('Zeitüberschreitung beim Start von Stockfish.'));
           else setTimeout(check, 50);
         };
         check();
       });
+      if (this.failure) throw this.failure;
       return new Promise((resolve, reject) => {
         const task = { resolve, reject, score: null, depth: 0, timer: null };
         this.pending = task;
@@ -146,5 +152,14 @@ export class StockfishClient {
     return { moves: moveResults, white: byColor('w'), black: byColor('b'), finalCp: finalWhiteCp, evaluations };
   }
 
-  destroy() { this.worker.terminate(); }
+  destroy() {
+    const error = new Error('Stockfish-Analyse wurde beendet.');
+    if (this.pending) {
+      clearTimeout(this.pending.timer);
+      this.pending.reject(error);
+      this.pending = null;
+    }
+    this.failure = error;
+    this.worker.terminate();
+  }
 }
